@@ -151,3 +151,29 @@ describe('normalize', () => {
     expect(normalize([1, 2], NOW).hist).toEqual([])
   })
 })
+
+describe('migration V2.1 (version 3)', () => {
+  it('une sauvegarde V1 garde tout et reçoit les nouveaux réglages', () => {
+    const s = parseImport(JSON.stringify(V1), NOW)
+    expect(s.v).toBe(3)
+    expect(s.autoChain).toBe(false)
+    // l'exo déjà fait dans l'historique est déjà « découvert »
+    expect(Object.keys(s.seen)).toEqual(['p3', 'c2'])
+    expect(s.seen.p3).toBe('2026-10-05')
+  })
+
+  it('garde le réglage et les exos vus d’une sauvegarde V2.1', () => {
+    const s = normalize(
+      { ...V1, autoChain: true, seen: { p4: '2026-11-01', zz: '2026-11-01' } },
+      NOW,
+    )
+    expect(s.autoChain).toBe(true)
+    expect(s.seen).toEqual({ p4: '2026-11-01' })
+  })
+
+  it('un état neuf : enchaînement automatique désactivé, rien de vu', () => {
+    const s = normalize({}, NOW)
+    expect(s.autoChain).toBe(false)
+    expect(s.seen).toEqual({})
+  })
+})

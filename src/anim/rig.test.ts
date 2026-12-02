@@ -101,7 +101,9 @@ describe('animations du catalogue', () => {
     const css = keyframesCss('zf-p4', ANIMS.p4)
     expect(css).toContain('@keyframes zf-p4-root{0%{transform:translate(')
     for (const j of JOINTS)
-      expect(css).toContain(`.zf-p4.anim .j-${j}{animation-name:zf-p4-${j};animation-duration:3s}`)
+      expect(css).toContain(
+        `.zf-p4.anim .j-${j}{animation-name:zf-p4-${j};animation-duration:calc(3s * var(--zf-speed, 1))}`,
+      )
     expect(css).not.toContain('NaN')
   })
 })

@@ -39,9 +39,48 @@ export interface Key {
   p: Pose
 }
 
+/** Accessoires dessinés autour du personnage. */
 export type Prop =
   | { t: 'rect'; x: number; y: number; w: number; h: number; r?: number }
   | { t: 'line'; x1: number; y1: number; x2: number; y2: number }
+  /** mur vertical (bord gauche en x) */
+  | { t: 'wall'; x: number }
+  /** lit ou canapé : dessus en y */
+  | { t: 'bed'; x: number; y: number; w: number }
+  /** chaise : assise en y, dossier à gauche */
+  | { t: 'chair'; x: number; y: number; w: number }
+  /** table : plateau en y */
+  | { t: 'table'; x: number; y: number; w: number }
+  /** barre de traction à la hauteur y */
+  | { t: 'bar'; x1: number; x2: number; y: number }
+  /** montant de porte, à partir de y */
+  | { t: 'pole'; x: number; y: number }
+
+/** Rectangle occupé par un accessoire : [x0, y0, x1, y1]. */
+export function propBox(p: Prop): [number, number, number, number] {
+  switch (p.t) {
+    case 'rect':
+      return [p.x, p.y, p.x + p.w, p.y + p.h]
+    case 'line':
+      return [
+        Math.min(p.x1, p.x2) - 2,
+        Math.min(p.y1, p.y2) - 2,
+        Math.max(p.x1, p.x2) + 2,
+        Math.max(p.y1, p.y2) + 2,
+      ]
+    case 'wall':
+      return [p.x, 4, p.x + 8, VIEW.FLOOR]
+    case 'bed':
+    case 'table':
+      return [p.x, p.y, p.x + p.w, VIEW.FLOOR]
+    case 'chair':
+      return [p.x, p.y - 28, p.x + p.w, VIEW.FLOOR]
+    case 'bar':
+      return [p.x1, p.y - 8, p.x2, p.y + 8]
+    case 'pole':
+      return [p.x - 3, p.y, p.x + 3, VIEW.FLOOR]
+  }
+}
 
 export interface AnimSpec {
   /** durée d'un cycle (s) */
@@ -58,6 +97,18 @@ export interface AnimSpec {
   tempo?: [number, number]
   /** 'linear' pour un mouvement continu (cercles de bras) */
   ease?: 'smooth' | 'linear'
+  /** moments (0..1) des 3 images de la démo : Départ, Milieu, Retour */
+  demo?: [number, number, number]
+  /** vu de face (ou de dessus) : pas d'œil, pieds tournés vers l'extérieur */
+  front?: boolean
+}
+
+/** Moments des images « Départ / Milieu / Retour » de la démo. */
+export function demoTimes(spec: AnimSpec): [number, number, number] {
+  if (spec.demo) return spec.demo
+  if (!spec.tempo) return [0, 0.25, 0.5]
+  const m = spec.tempo[0] / (spec.tempo[0] + spec.tempo[1])
+  return [0, m, m + (1 - m) / 2]
 }
 
 /** Angles calculés pour dessiner une image. */
@@ -167,6 +218,25 @@ export function fk(f: Frame) {
   }
 }
 
+export type JointName = 'head' | 'shoulder' | 'elbow' | 'hand' | 'hip' | 'knee' | 'ankle'
+
+/** Positions des articulations (côté devant) d'une pose, pour dessiner les repères. */
+export function jointsOf(p: Pose): Record<JointName, Pt> {
+  const f = solve(p)
+  const j = fk(f)
+  const a = rad(f.r + (p.head ?? 0))
+  const hd = BONES.NECK + BONES.HEAD
+  return {
+    head: [j.sh[0] + hd * Math.sin(a), j.sh[1] - hd * Math.cos(a)],
+    shoulder: j.sh,
+    elbow: j.armN.mid,
+    hand: j.armN.end,
+    hip: j.hip,
+    knee: j.legN.mid,
+    ankle: j.legN.end,
+  }
+}
+
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k
 const lerpP = (a: Pt, b: Pt, k: number): Pt => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)]
 
@@ -247,13 +317,9 @@ export function fitBox(spec: AnimSpec): [number, number, number, number] {
     }
   }
   for (const p of spec.props ?? []) {
-    if (p.t === 'rect') {
-      add([p.x, p.y])
-      add([p.x + p.w, p.y + p.h])
-    } else {
-      add([p.x1, p.y1], 2)
-      add([p.x2, p.y2], 2)
-    }
+    const b = propBox(p)
+    add([b[0], b[1]])
+    add([b[2], b[3]])
   }
   if (spec.floor !== false) add([x0, VIEW.FLOOR + 2])
   const pad = 5
@@ -296,8 +362,9 @@ export function keyframesCss(cls: string, spec: AnimSpec): string {
       .filter(({ v, i }) => i === 0 || i === n || v !== vals[i - 1] || v !== vals[i + 1])
     return `@keyframes ${cls}-${name}{${kept.map(({ v, i }) => `${pct(i)}{transform:${v}}`).join('')}}`
   }
+  // --zf-speed : 1 = vitesse normale, 2 = ralenti (deux fois plus lent)
   const anim = (name: string) =>
-    `.${cls}.anim .j-${name}{animation-name:${cls}-${name};animation-duration:${spec.dur}s}`
+    `.${cls}.anim .j-${name}{animation-name:${cls}-${name};animation-duration:calc(${spec.dur}s * var(--zf-speed, 1))}`
   let css = block('root', rootTransform) + anim('root')
   for (const j of JOINTS) {
     css += block(j, (f) => jointTransform(f[j])) + anim(j)

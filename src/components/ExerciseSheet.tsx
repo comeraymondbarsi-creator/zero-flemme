@@ -1,15 +1,38 @@
-import { useState } from 'react'
-import { CAT, EQ, FIN, LAD, WU, X, type Equip } from '../data/exercises'
+import { CAT, EQ, FIN, GUIDE, LAD, WU, X, type Equip } from '../data/exercises'
 import { range, tgtTxt, uniS } from '../logic/exercise'
 import type { State } from '../logic/state'
-import { Figure } from './Figure'
-import { useReducedMotion } from './hooks'
+import { CommonErrors, Demo, GuideBullets, VideoLink } from './Demo'
 import { Modal } from './Modal'
 
-/** Fiche d'un exercice : animation, explication, astuce, matériel. */
+/** Le contenu d'une fiche : démo en 3 temps, puces, erreurs fréquentes, vidéo. */
+export function MoveGuide({ id, compact }: { id: string; compact?: boolean }) {
+  const x = X[id]
+  const simple = [...WU, ...FIN].find((m) => m.id === id)
+  return (
+    <>
+      <Demo id={id} compact={compact} />
+      {GUIDE[id] ? (
+        <GuideBullets id={id} />
+      ) : (
+        <p className="how" style={{ marginTop: 12 }}>
+          {simple?.how}
+        </p>
+      )}
+      {x && GUIDE[id] && (
+        <>
+          <h3 className="sub">Erreurs fréquentes</h3>
+          <CommonErrors id={id} />
+          <div className="row" style={{ marginTop: 12 }}>
+            <VideoLink id={id} />
+          </div>
+        </>
+      )}
+    </>
+  )
+}
+
+/** Fiche d'un exercice. */
 export function ExerciseSheet({ id, s, onClose }: { id: string; s: State; onClose: () => void }) {
-  const reduced = useReducedMotion()
-  const [play, setPlay] = useState(false)
   const x = X[id]
   const simple = [...WU, ...FIN].find((m) => m.id === id)
   const name = x?.n ?? simple?.n ?? id
@@ -26,20 +49,7 @@ export function ExerciseSheet({ id, s, onClose }: { id: string; s: State; onClos
       ) : (
         <p className="mut">{WU.some((w) => w.id === id) ? 'Échauffement' : 'Défi cardio'}</p>
       )}
-      <Figure id={id} className="sheet-fig" play={play} label={`Animation : ${name}`} />
-      {reduced && (
-        <button className="btn sm anim-btn" onClick={() => setPlay((p) => !p)}>
-          {play ? 'Arrêter l’animation' : 'Voir le mouvement'}
-        </button>
-      )}
-      <p className="how" style={{ marginTop: 12 }}>
-        {x?.how ?? simple?.how}
-      </p>
-      {x && (
-        <p style={{ marginTop: 10 }}>
-          <b>Astuce :</b> {x.tip}
-        </p>
-      )}
+      <MoveGuide id={id} />
       {x?.eq && (
         <p className="mut" style={{ marginTop: 10 }}>
           Matériel :{' '}

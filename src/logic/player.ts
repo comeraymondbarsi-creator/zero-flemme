@@ -1,5 +1,12 @@
 // Machine à états de la séance guidée (V1 : openPlayer/go/holdStart/…).
 // Pure : (état, action, maintenant) -> nouvel état + « effets » (voix, bips) que l'interface exécute.
+//
+// V2.1 : c'est l'utilisateur qui décide quand ça commence.
+// - au lancement, décompte 5-4-3-2-1 (« Je suis prêt » a déjà été touché) puis le premier mouvement ;
+// - sans « enchaînement automatique » (par défaut), aucun mouvement chronométré (échauffement,
+//   gainage, défi cardio) ne démarre tout seul : on attend « Go », puis 3-2-1 ;
+// - les repos, eux, restent chronométrés ;
+// - écran « Découverte » avant la première série d'un exo jamais vu.
 
 import { X } from '../data/exercises'
 import { spokenT } from './exercise'
@@ -7,9 +14,18 @@ import { buildSteps, mainSteps, plan, type Plan, type Step } from './plan'
 import type { ExLog, Kind, State } from './state'
 
 export type PlayerKind = 'full' | 'mini' | 'just2'
-export type HoldPhase = 'ready' | 'hold' | 'switch' | 'adjust'
 
-/** Préparation avant un gainage, et pause pour changer de côté (secondes). */
+/**
+ * intro = décompte de départ, discover = écran Découverte, wait = attend « Go »,
+ * count = 3-2-1 avant un mouvement chronométré, ready/switch = préparation chronométrée
+ * (enchaînement automatique), hold = gainage en cours, adjust = on note le temps tenu.
+ */
+export type Phase = 'intro' | 'discover' | 'wait' | 'count' | 'ready' | 'hold' | 'switch' | 'adjust'
+
+/** Décompte au lancement de la séance, et avant chaque mouvement chronométré (secondes). */
+export const INTRO = 5
+export const COUNT = 3
+/** Préparation avant un gainage, et pause pour changer de côté, en mode automatique (secondes). */
 export const HOLD_READY = 5
 export const HOLD_SWITCH = 5
 
@@ -28,7 +44,7 @@ export interface PlayerState {
   plan: Plan
   steps: Step[]
   i: number
-  phase: HoldPhase | null
+  phase: Phase | null
   side: number
   sides: number
   held: number[]
@@ -43,6 +59,10 @@ export interface PlayerState {
   t0: number
   now: number
   j2: boolean
+  /** séance en pause (bouton Pause, disponible partout) */
+  pausedAll: boolean
+  /** exos découverts pendant cette séance */
+  discovered: string[]
   /** run = en cours, feedback = demande « trop facile / parfait / trop dur », end = à enregistrer, closed = rien à enregistrer */
   status: 'run' | 'feedback' | 'end' | 'closed'
   final: Kind | null
@@ -50,7 +70,11 @@ export interface PlayerState {
 }
 
 export type Effect =
-  { t: 'say'; text: string } | { t: 'beep'; f: number; d: number } | { t: 'hush' }
+  | { t: 'say'; text: string }
+  | { t: 'beep'; f: number; d: number }
+  | { t: 'hush' }
+  /** l'exo vient d'être découvert : à enregistrer dans l'état */
+  | { t: 'seen'; id: string }
 
 export type Action =
   | { type: 'tick' }
@@ -63,6 +87,7 @@ export type Action =
   | { type: 'done' }
   | { type: 'go' }
   | { type: 'letgo' }
+  | { type: 'understood' }
   | { type: 'choose'; choice: 'full' | 'mini' | 'stop' }
   | { type: 'quit' }
   | { type: 'pain' }
@@ -95,20 +120,18 @@ export const remaining = (p: PlayerState) =>
 
 export const progressPct = (p: PlayerState) => Math.round((p.i / Math.max(1, p.steps.length)) * 100)
 
-/** Une étape qui tourne avec un chrono (pour afficher Pause). */
-export const isTimed = (p: PlayerState) => {
+/** Un chrono tourne (ou est en pause) à cette étape. */
+export const isTimed = (p: PlayerState) => !!p.timer
+
+/** Exercice de l'étape en cours (pour « Revoir le mouvement »). */
+export const currentMove = (p: PlayerState): string | null => {
   const s = p.steps[p.i]
-  return (
-    !!s &&
-    (s.k === 'warm' ||
-      s.k === 'rest' ||
-      s.k === 'fin' ||
-      (s.k === 'set' && (p.phase === 'ready' || p.phase === 'hold' || p.phase === 'switch')))
-  )
+  return s && (s.k === 'set' || s.k === 'warm' || s.k === 'fin') ? s.id : null
 }
 
 // ---------- démarrage
 
+/** Lance la séance après « Je suis prêt » : décompte 5-4-3-2-1, puis le premier mouvement. */
 export function startPlayer(
   s: State,
   kind: PlayerKind,
@@ -134,12 +157,14 @@ export function startPlayer(
     t0: now,
     now,
     j2: kind === 'just2',
+    pausedAll: false,
+    discovered: [],
     status: 'run',
     final: null,
     quit: false,
   }
   const m = new Machine(ps, now, s)
-  m.go(0)
+  m.intro()
   return { ps: m.d, fx: m.fx }
 }
 
@@ -167,6 +192,9 @@ class Machine {
     this.ctx = ctx
   }
 
+  get auto() {
+    return this.ctx.autoChain === true
+  }
   say(text: string) {
     this.fx.push({ t: 'say', text })
   }
@@ -185,6 +213,11 @@ class Machine {
     this.d.timer = null
   }
 
+  intro() {
+    this.d.phase = 'intro'
+    this.startT(INTRO)
+  }
+
   act(a: Action) {
     const d = this.d
     if (d.status !== 'run') return
@@ -193,7 +226,10 @@ class Machine {
       case 'tick':
         return this.tick()
       case 'skip':
-        if (s?.k === 'set' && d.phase === 'ready') return this.holdGo()
+        if (d.phase === 'intro') return this.go(0, true)
+        if (d.phase === 'discover') return this.understood()
+        if (d.phase === 'count') return this.countEnd()
+        if (s?.k === 'set' && (d.phase === 'ready' || d.phase === 'switch')) return this.holdGo()
         return this.next()
       case 'add':
         if (!d.timer) return
@@ -202,13 +238,15 @@ class Machine {
         d.timer.dur += 15
         return
       case 'pause':
+        d.pausedAll = true
         if (d.timer && !d.timer.paused) {
           d.timer.rem = d.timer.end - this.now
           d.timer.paused = true
-          this.fx.push({ t: 'hush' })
         }
+        this.fx.push({ t: 'hush' })
         return
       case 'resume':
+        d.pausedAll = false
         if (d.timer && d.timer.paused) {
           d.timer.end = this.now + d.timer.rem
           d.timer.paused = false
@@ -222,13 +260,19 @@ class Machine {
         return
       }
       case 'done':
-        if (s?.k !== 'set') return
+        if (s?.k !== 'set' || d.phase === 'discover') return
         if (isHold(s) && d.phase !== 'adjust') return
         this.logSet(s, d.val)
         this.beep(880, 0.15)
         return this.next()
       case 'go':
+        if (d.phase === 'intro') return this.go(0, true)
+        if (d.phase === 'wait') return this.startCount()
+        if (d.phase === 'count') return this.countEnd()
         if (d.phase === 'ready' || d.phase === 'switch') return this.holdGo()
+        return
+      case 'understood':
+        if (d.phase === 'discover') return this.understood()
         return
       case 'letgo':
         if (d.phase === 'hold') return this.holdEnd(true)
@@ -253,15 +297,23 @@ class Machine {
   tick() {
     const d = this.d
     const t = d.timer
-    if (!t || t.paused) return
+    if (!t || t.paused || d.pausedAll) return
     const rem = Math.max(0, (t.end - this.now) / 1000)
     const sec = Math.ceil(rem)
-    if (sec <= 3 && sec > 0 && d.lastBeep !== sec) {
+    const countdown = d.phase === 'intro' || d.phase === 'count'
+    if (countdown) {
+      // décompte : un bip et le chiffre dit à voix haute à chaque seconde
+      if (sec > 0 && d.lastBeep !== sec) {
+        d.lastBeep = sec
+        this.beep(660, 0.12)
+        this.say(String(sec))
+      }
+    } else if (sec <= 3 && sec > 0 && d.lastBeep !== sec) {
       d.lastBeep = sec
       this.beep(660, 0.12)
     }
     const s = this.step
-    if (!d.said && s) {
+    if (!d.said && s && !countdown) {
       if (s.k === 'fin' && sec === 10) {
         d.said = true
         this.say('Encore 10 secondes !')
@@ -281,12 +333,15 @@ class Machine {
   }
 
   onEnd() {
+    const d = this.d
     const s = this.step
+    if (d.phase === 'intro') return this.go(0, true)
+    if (d.phase === 'count') return this.countEnd()
     if (!s) return
     if (s.k === 'warm' || s.k === 'fin' || s.k === 'rest') return this.next()
     if (s.k === 'set') {
-      if (this.d.phase === 'ready' || this.d.phase === 'switch') return this.holdGo()
-      if (this.d.phase === 'hold') return this.holdEnd(false)
+      if (d.phase === 'ready' || d.phase === 'switch') return this.holdGo()
+      if (d.phase === 'hold') return this.holdEnd(false)
     }
   }
 
@@ -294,7 +349,8 @@ class Machine {
     this.go(this.d.i + 1)
   }
 
-  go(i: number) {
+  /** Va à l'étape i. `force` : on démarre sans attendre « Go » (juste après le décompte de départ). */
+  go(i: number, force = false) {
     const d = this.d
     this.stopT()
     d.i = i
@@ -302,16 +358,33 @@ class Machine {
     d.said = false
     const s = d.steps[i]
     if (!s) return this.finish(false)
-    if (s.k === 'set') d.val = s.tgt
-    if (isHold(s)) return this.holdStart()
-    if (s.k === 'warm') {
-      this.say(`${s.n}. ${s.dur} secondes.`)
-      this.startT(s.dur)
-    } else if (s.k === 'fin') {
-      this.say(`Défi final, ${s.i} sur ${s.of} : ${s.n}. 30 secondes à fond !`)
-      this.startT(s.dur)
+    if (s.k === 'set') {
+      d.val = s.tgt
+      if (!this.ctx.seen?.[s.id] && !d.discovered.includes(s.id)) {
+        d.phase = 'discover'
+        this.say(`Nouvel exercice : ${X[s.id].n}. Regarde bien la démo.`)
+        return
+      }
+    }
+    this.enter(force)
+  }
+
+  /** Démarre l'étape en cours (après l'éventuel écran Découverte). */
+  enter(force: boolean) {
+    const d = this.d
+    const s = this.step
+    if (!s) return
+    if (isHold(s)) return this.holdStart(force)
+    if (s.k === 'warm' || s.k === 'fin') {
+      if (this.auto || force) return this.startMove(true)
+      d.phase = 'wait'
+      this.say(
+        s.k === 'warm'
+          ? `${s.n}. Touche Go quand tu es prêt.`
+          : `Défi final, ${s.i} sur ${s.of} : ${s.n}. Touche Go quand tu es prêt.`,
+      )
     } else if (s.k === 'rest') {
-      const nx = nextWork(d.steps, i)
+      const nx = nextWork(d.steps, d.i)
       this.say(`Repos, ${s.dur} secondes.${nx ? ` Ensuite : ${spoken(nx)}.` : ''}`)
       this.startT(s.dur)
     } else if (s.k === 'set') {
@@ -321,7 +394,41 @@ class Machine {
     }
   }
 
-  holdStart() {
+  /** Lance le chrono d'un échauffement ou du défi cardio. */
+  startMove(announce: boolean) {
+    const d = this.d
+    const s = this.step
+    if (s?.k !== 'warm' && s?.k !== 'fin') return
+    d.phase = null
+    if (!announce) this.say('Go !')
+    else if (s.k === 'warm') this.say(`${s.n}. ${s.dur} secondes.`)
+    else this.say(`Défi final, ${s.i} sur ${s.of} : ${s.n}. 30 secondes à fond !`)
+    this.startT(s.dur)
+  }
+
+  startCount() {
+    this.d.phase = 'count'
+    this.startT(COUNT)
+  }
+
+  countEnd() {
+    const s = this.step
+    this.stopT()
+    if (s?.k === 'warm' || s?.k === 'fin') return this.startMove(false)
+    if (isHold(s)) return this.holdGo()
+  }
+
+  understood() {
+    const d = this.d
+    const s = this.step
+    if (s?.k !== 'set') return
+    if (!d.discovered.includes(s.id)) d.discovered.push(s.id)
+    this.fx.push({ t: 'seen', id: s.id })
+    d.phase = null
+    this.enter(false)
+  }
+
+  holdStart(force: boolean) {
     const d = this.d
     const s = this.step
     if (s?.k !== 'set') return
@@ -329,9 +436,16 @@ class Machine {
     d.sides = x.u ? 2 : 1
     d.side = 1
     d.held = []
-    d.phase = 'ready'
-    this.say(`${x.n}. Série ${s.set} sur ${s.of}. ${spokenT(s.id, s.tgt)}. Mets-toi en position.`)
-    this.startT(HOLD_READY)
+    if (force) return this.holdGo()
+    const intro = `${x.n}. Série ${s.set} sur ${s.of}. ${spokenT(s.id, s.tgt)}.`
+    if (this.auto) {
+      d.phase = 'ready'
+      this.say(`${intro} Mets-toi en position.`)
+      this.startT(HOLD_READY)
+    } else {
+      d.phase = 'wait'
+      this.say(`${intro} Mets-toi en position, puis touche Go.`)
+    }
   }
 
   holdGo() {
@@ -354,9 +468,14 @@ class Machine {
     d.held.push(held)
     if (d.side < d.sides) {
       d.side++
-      d.phase = 'switch'
-      this.say('Change de côté.')
-      this.startT(HOLD_SWITCH)
+      if (this.auto) {
+        d.phase = 'switch'
+        this.say('Change de côté.')
+        this.startT(HOLD_SWITCH)
+      } else {
+        d.phase = 'wait'
+        this.say('Change de côté. Touche Go quand tu es prêt.')
+      }
     } else {
       d.phase = 'adjust'
       d.val = Math.min(...d.held)
@@ -377,6 +496,7 @@ class Machine {
     const s = this.step
     if (s?.k !== 'set') return
     this.stopT()
+    d.pausedAll = false
     const k = logKey(s)
     const e = (d.log[k] ??= { c: s.c, id: s.id, m: s.main ? 1 : 0, t: s.tgt, v: [] })
     e.pain = 1
@@ -412,6 +532,7 @@ class Machine {
   finish(quit: boolean) {
     const d = this.d
     this.stopT()
+    d.pausedAll = false
     let kind: Kind | null = d.kind === 'just2' ? 'warm' : d.kind
     if (quit) kind = d.sets >= 4 ? 'mini' : d.sets > 0 || d.i > 0 ? 'warm' : null
     d.quit = quit

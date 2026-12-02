@@ -113,9 +113,18 @@ export interface State {
   notif: boolean
   quests: Record<string, QuestRec>
   weekly: Record<string, WeeklyRec>
+  // --- ajouts V2.1 (version 3)
+  /** enchaîner les exos chronométrés sans attendre « Go » (ancien comportement) */
+  autoChain: boolean
+  /** exos déjà découverts (écran « Découverte » vu) : id -> date */
+  seen: Record<string, string>
 }
 
-export const STATE_VERSION = 2
+/**
+ * Versions : 1 = V1, 2 = V2, 3 = V2.1 (autoChain + seen).
+ * Toute version plus ancienne est migrée par `normalize` : rien n'est perdu.
+ */
+export const STATE_VERSION = 3
 
 export const blank = (now = new Date()): State => ({
   v: STATE_VERSION,
@@ -134,6 +143,8 @@ export const blank = (now = new Date()): State => ({
   notif: false,
   quests: {},
   weekly: {},
+  autoChain: false,
+  seen: {},
 })
 
 export const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o)) as T
@@ -283,6 +294,17 @@ export function normalize(raw: unknown, now = new Date()): State {
         st.weekly[k] = rec
       }
     }
+  }
+  // --- V2.1 (migration depuis la version 1 ou 2)
+  st.autoChain = raw.autoChain === true
+  if (isObj(raw.seen)) {
+    for (const [id, d] of Object.entries(raw.seen)) {
+      if (X[id] && isKey(d)) st.seen[id] = d
+    }
+  } else {
+    // anciennes données : les exos déjà faits sont déjà connus, pas d'écran « Découverte »
+    for (const h of st.hist)
+      for (const e of h.ex) if (X[e.id] && !st.seen[e.id]) st.seen[e.id] = h.d
   }
   const prog = normProgMap(raw.prog)
   if (st.profile) {

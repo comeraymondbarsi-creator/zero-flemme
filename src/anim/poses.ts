@@ -2,7 +2,17 @@
 // Repère : boîte 160 × 110, sol à y = 104, chevilles et mains au sol à y ≈ 101.
 // Vue de côté, personnage tourné vers la droite ; sur le dos : tête à gauche.
 
-import { type AnimSpec, type Bend, type Key, type Pose, type Prop, type Pt } from './rig'
+import {
+  demoTimes,
+  poseAt,
+  shoulderOf,
+  type AnimSpec,
+  type Bend,
+  type Key,
+  type Pose,
+  type Prop,
+  type Pt,
+} from './rig'
 
 const FL = 101
 const rad = (d: number) => (d * Math.PI) / 180
@@ -72,24 +82,14 @@ const breathe = (a: Pose, b: Pose): Key[] => [
 
 const loop = (...ps: Pose[]): Key[] => ps.map((p, i) => ({ t: i / ps.length, p }))
 
-const R = (x: number, y: number, w: number, h: number, r = 2): Prop => ({
-  t: 'rect',
-  x,
-  y,
-  w,
-  h,
-  r,
-})
-const L = (x1: number, y1: number, x2: number, y2: number): Prop => ({ t: 'line', x1, y1, x2, y2 })
-
-// ---------- accessoires
-const WALL = [R(118, 6, 7, 98, 1)]
-const BED = [R(96, 81, 60, 23, 4)]
-const CHAIR_LEFT = [R(12, 78, 30, 4), L(14, 82, 14, 104), L(40, 82, 40, 104), L(13, 78, 13, 50)]
-const CHAIR_MID = [R(56, 79, 34, 4), L(58, 83, 58, 104), L(88, 83, 88, 104), L(57, 79, 57, 52)]
-const TABLE = [R(62, 54, 96, 5, 1), L(66, 59, 66, 104), L(152, 59, 152, 104)]
-const BAR = [L(28, 10, 124, 10), L(28, 2, 28, 18), L(124, 2, 124, 18)]
-const POLE = (x: number) => [L(x, 14, x, 104)]
+// ---------- accessoires (dessinés par components/Figure.tsx)
+const WALL: Prop[] = [{ t: 'wall', x: 118 }]
+const BED: Prop[] = [{ t: 'bed', x: 96, y: 81, w: 60 }]
+const CHAIR_LEFT: Prop[] = [{ t: 'chair', x: 12, y: 78, w: 30 }]
+const CHAIR_MID: Prop[] = [{ t: 'chair', x: 56, y: 79, w: 34 }]
+const TABLE: Prop[] = [{ t: 'table', x: 62, y: 54, w: 96 }]
+const BAR: Prop[] = [{ t: 'bar', x1: 28, x2: 124, y: 10 }]
+const POLE = (x: number): Prop[] => [{ t: 'pole', x, y: 14 }]
 
 // ---------- poses réutilisées
 const PUSH_TOP = plank(26, 26, both([92, FL]))
@@ -255,18 +255,43 @@ const SPECS: Record<string, AnimSpec> = {
   },
 
   // Tirer
+  // vu de dessus : à plat ventre, la tête en haut (comme debout vu de face)
   l1: ((): AnimSpec => {
     const base = {
-      hip: [58, 99] as Pt,
-      torso: 82,
-      feet: both([19, FL]),
-      elbow: [1, 1] as [Bend, Bend],
+      hip: [80, 70] as Pt,
+      torso: 0,
+      feet: [
+        [76, 106],
+        [84, 106],
+      ] as Pair,
+      elbow: [1, -1] as [Bend, Bend],
+      knee: [-1, 1] as [Bend, Bend],
     }
-    const Y = { ...base, hands: both([117, 86]) }
-    const T = { ...base, hands: both([94, 66]) }
-    const W = { ...base, hands: both([101, 84]) }
+    const Y = {
+      ...base,
+      hands: [
+        [60, 14],
+        [100, 14],
+      ] as Pair,
+    }
+    const T = {
+      ...base,
+      hands: [
+        [50, 40],
+        [110, 40],
+      ] as Pair,
+    }
+    const W = {
+      ...base,
+      hands: [
+        [64, 26],
+        [96, 26],
+      ] as Pair,
+    }
     return {
       dur: 4.5,
+      floor: false,
+      front: true,
       keys: [
         { t: 0, p: Y },
         { t: 0.22, p: Y },
@@ -571,8 +596,8 @@ const SPECS: Record<string, AnimSpec> = {
   c5: {
     dur: 3,
     keys: breathe(
-      { hip: [96, 99], torso: -68, head: 15, hands: both([94, 82]), feet: both([106, 80]) },
-      { hip: [96, 99], torso: -65, head: 15, hands: both([96, 80]), feet: both([108, 78]) },
+      { hip: [96, 99], torso: -65, head: 15, hands: both([110, 82]), feet: both([112, 84]) },
+      { hip: [96, 99], torso: -62, head: 15, hands: both([111, 80]), feet: both([113, 82]) },
     ),
   },
   c6: {
@@ -620,6 +645,7 @@ const SPECS: Record<string, AnimSpec> = {
   // Échauffement
   w1: {
     dur: 1.2,
+    front: true,
     keys: [
       { t: 0, p: JACK_IN },
       { t: 0.5, p: JACK_OUT },
@@ -794,6 +820,7 @@ const SPECS: Record<string, AnimSpec> = {
     }
     return {
       dur: 1.4,
+      front: true,
       keys: [
         { t: 0, p: land(1) },
         { t: 0.25, p: air },
@@ -813,3 +840,120 @@ SPECS.f5 = { ...SPECS.g2, dur: 1.2 }
 export const ANIMS: Record<string, AnimSpec> = SPECS
 
 export const animFor = (id: string): AnimSpec | undefined => SPECS[id]
+
+// ---------- démo en 3 temps : moments choisis à la main pour les mouvements en plusieurs parties
+SPECS.p7.demo = [0, 0.3, 0.4]
+SPECS.l1.demo = [0.1, 0.44, 0.77]
+SPECS.l7.demo = [0, 0.4, 0.83]
+SPECS.g3.demo = [0, 0.33, 0.44]
+SPECS.g5.demo = [0, 0.32, 0.5]
+SPECS.g6.demo = [0, 0.25, 0.5]
+SPECS.c3.demo = [0, 0.34, 0.45]
+
+// ---------- erreurs fréquentes : la pose « ✗ » est fabriquée à partir de la bonne pose
+
+const deg = (r: number) => (r * 180) / Math.PI
+
+/** Déplace la hanche en gardant l'épaule à peu près au même endroit (corps cassé à la hanche). */
+function moveHip(p: Pose, dx: number, dy: number): Pose {
+  const sh = shoulderOf(p)
+  const hip: Pt = [p.hip[0] + dx, p.hip[1] + dy]
+  return { ...p, hip, torso: deg(Math.atan2(sh[0] - hip[0], -(sh[1] - hip[1]))) }
+}
+
+/** Tout le corps monte ou descend (bras qui se plient quand on est suspendu ou en appui). */
+const shift = (p: Pose, dy: number): Pose => ({ ...p, hip: [p.hip[0], p.hip[1] + dy] })
+
+/** Corps qui se balance sous la barre : jambes en avant. */
+const swing = (p: Pose): Pose => ({
+  ...p,
+  hip: [p.hip[0] - 5, p.hip[1]],
+  torso: -12,
+  feet: [
+    [p.hip[0] + 22, p.hip[1] + 26],
+    [p.hip[0] + 24, p.hip[1] + 26],
+  ],
+})
+
+export interface ErrorPose {
+  /** moment du cycle montré (bonne et mauvaise image) ; par défaut le « Milieu » de la démo */
+  t?: number
+  bad: (good: Pose, spec: AnimSpec) => Pose
+}
+
+const sag: ErrorPose = { bad: (p) => moveHip(p, 0, 6) }
+const pike: ErrorPose = { bad: (p) => moveHip(p, -2, -10) }
+const arch: ErrorPose = { bad: (p) => moveHip(p, 0, -6) }
+const neck: ErrorPose = { bad: (p) => ({ ...p, head: (p.head ?? 0) - 40 }) }
+const swingE: ErrorPose = { t: 0, bad: swing }
+const halfDown: ErrorPose = { bad: (_, spec) => poseAt(spec, demoTimes(spec)[1] * 0.45) }
+const lean: ErrorPose = { bad: (p) => ({ ...p, torso: p.torso + 28 }) }
+
+/** Clé : `${id exo}:${id erreur}` (voir GUIDE dans data/exercises.ts). */
+export const ERRORS: Record<string, ErrorPose> = {
+  'p1:pike': { bad: (p) => moveHip(p, -9, -1) },
+  'p2:sag': sag,
+  'p3:pike': { bad: (p) => moveHip(p, -1, -8) },
+  'p4:sag': { t: 0, bad: (p) => moveHip(p, 0, 7) },
+  'p4:half': halfDown,
+  'p5:sag': { t: 0, bad: (p) => moveHip(p, 0, 7) },
+  'p6:pike': { t: 0, bad: (p) => moveHip(p, 0, -9) },
+  'p7:sag': { t: 0, bad: (p) => moveHip(p, 0, 7) },
+  'p8:nolean': { t: 0, bad: (p) => plank(4, 24, p.hands) },
+  'l1:bent': {
+    t: 0.1,
+    bad: (p) => ({
+      ...p,
+      hands: [
+        [68, 24],
+        [92, 24],
+      ],
+    }),
+  },
+  'l2:neck': { t: 0, bad: neck.bad },
+  'l3:upright': {
+    bad: (p) => {
+      const q = { ...p, torso: 22 }
+      const sh = shoulderOf(q)
+      return { ...q, hands: both([sh[0] + 4, sh[1] + 29]) }
+    },
+  },
+  'l4:sag': { t: 0, bad: (p) => moveHip(p, 0, 8) },
+  'l5:sag': { t: 0, bad: (p) => moveHip(p, 0, 8) },
+  'l6:bent': { t: 0, bad: (p) => shift(p, -14) },
+  'l7:swing': swingE,
+  'l8:swing': { t: 0.66, bad: swing },
+  'l8:half': { t: 0, bad: (p) => shift(p, 11) },
+  'l9:swing': { t: 0.66, bad: swing },
+  'g1:lean': lean,
+  'g2:lean': lean,
+  'g2:half': halfDown,
+  'g3:kneefwd': {
+    t: 0.33,
+    bad: (p) => ({ ...p, feet: [p.feet[0], [p.feet[1][0] - 18, p.feet[1][1]]] }),
+  },
+  'g4:kneefwd': { bad: (p) => ({ ...p, feet: [p.feet[0], [p.feet[1][0] - 18, p.feet[1][1]]] }) },
+  'g5:stiff': { t: 0.66, bad: (p) => ({ ...p, hip: [p.hip[0] + 4, 63], torso: 0 }) },
+  'g6:lean': { t: 0, bad: (p) => ({ ...p, torso: p.torso + 30, hip: [p.hip[0] - 4, p.hip[1]] }) },
+  'g7:half': halfDown,
+  'g8:half': halfDown,
+  'c1:pike': { t: 0, bad: (p) => moveHip(p, -1, -8) },
+  'c2:sag': { t: 0, ...sag },
+  'c2:pike': { t: 0, ...pike },
+  'c3:arch': { t: 0, ...arch },
+  'c4:sag': { t: 0, bad: (p) => moveHip(p, 0, 8) },
+  'c5:arch': { t: 0, ...arch },
+  'c6:arch': { t: 0, ...arch },
+  'c7:arch': { bad: (p) => moveHip(p, 0, -7) },
+  'c8:bent': { t: 0, bad: (p) => shift(p, 7) },
+  'c9:swing': swingE,
+}
+
+/** Bonne et mauvaise pose d'une erreur fréquente. */
+export function errorPoses(id: string, errId: string): { good: Pose; bad: Pose } | null {
+  const spec = SPECS[id]
+  const e = ERRORS[`${id}:${errId}`]
+  if (!spec || !e) return null
+  const good = poseAt(spec, e.t ?? demoTimes(spec)[1])
+  return { good, bad: e.bad(good, spec) }
+}

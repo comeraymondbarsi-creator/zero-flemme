@@ -9,6 +9,7 @@ import { Player } from './player/Player'
 import { runEffects } from './player/effects'
 import { Home } from './screens/Home'
 import { Onboarding } from './screens/Onboarding'
+import { Prepare } from './screens/Prepare'
 import { Profile } from './screens/Profile'
 import { Progress } from './screens/Progress'
 import { Ready } from './screens/Ready'
@@ -57,6 +58,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(tabFromHash)
   const [fresh, setFresh] = useState(false)
   const [session, setSession] = useState<PlayerState | null>(null)
+  // écran « Prépare-toi » avant toute séance
+  const [prep, setPrep] = useState<PlayerKind | null>(null)
   useTheme(state.theme)
   useReminders(state, demo)
 
@@ -92,7 +95,7 @@ export default function App() {
     const q = new URLSearchParams(location.search)
     if (q.get('go') !== 'just2') return
     history.replaceState(history.state, '', location.pathname + location.hash)
-    const t = window.setTimeout(() => start('just2'), 0)
+    const t = window.setTimeout(() => setPrep('just2'), 0)
     return () => window.clearTimeout(t)
     // une seule fois au lancement
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -125,11 +128,11 @@ export default function App() {
 
   const L = lvl(totalXP(state))
   let screen: React.ReactNode
-  if (fresh) screen = <Ready onStart={start} onHome={() => go('home')} />
+  if (fresh) screen = <Ready onStart={setPrep} onHome={() => go('home')} />
   else if (tab === 'tree') screen = <Tree />
   else if (tab === 'prog') screen = <Progress />
   else if (tab === 'me') screen = <Profile key={state.created + (demo ? '-demo' : '')} />
-  else screen = <Home onStart={start} />
+  else screen = <Home onStart={setPrep} />
 
   return (
     <>
@@ -162,9 +165,19 @@ export default function App() {
         </div>
       )}
       <main className={fresh ? '' : 'has-tabs'}>{screen}</main>
+      {prep && !session && (
+        <Prepare
+          kind={prep}
+          onGo={(k) => {
+            setPrep(null)
+            start(k)
+          }}
+          onClose={() => setPrep(null)}
+        />
+      )}
       {session && <Player initial={session} onClose={() => setSession(null)} />}
       <RewardOverlay />
-      <UpdateBanner hidden={!!session} />
+      <UpdateBanner hidden={!!session || !!prep} />
     </>
   )
 }

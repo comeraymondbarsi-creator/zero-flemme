@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ANIMS } from '../anim/poses'
 import { CAT, X } from '../data/exercises'
-import { completeSession, type SessionResult } from '../logic/actions'
+import { completeSession, markSeen, type SessionResult } from '../logic/actions'
 import { tgtTxt, uniS } from '../logic/exercise'
 import { plan, type Step } from '../logic/plan'
 import {
+  currentMove,
   isHold,
-  isTimed,
   logs,
   nextWork,
   progressPct,
@@ -18,6 +18,8 @@ import {
   type PlayerState,
 } from '../logic/player'
 import type { Feedback } from '../logic/state'
+import { GuideBullets } from '../components/Demo'
+import { MoveGuide } from '../components/ExerciseSheet'
 import { Figure } from '../components/Figure'
 import { useBackClose } from '../components/hooks'
 import { Modal } from '../components/Modal'
@@ -39,6 +41,9 @@ const HEALTH_TIPS = [
   'La technique d’abord : mieux vaut 8 répétitions propres que 12 bâclées.',
 ]
 
+const moveName = (id: string, s?: Step) =>
+  X[id]?.n ?? (s && (s.k === 'warm' || s.k === 'fin') ? s.n : id)
+
 /** Séance 100 % guidée, en plein écran. */
 export function Player({ initial, onClose }: { initial: PlayerState; onClose: () => void }) {
   const { state, apply, celebrate, update } = useStore()
@@ -50,16 +55,22 @@ export function Player({ initial, onClose }: { initial: PlayerState; onClose: ()
   const psRef = useRef(initial)
   const [quit, setQuit] = useState(false)
   const [pain, setPain] = useState(false)
+  const [review, setReview] = useState<string | null>(null)
   const [result, setResult] = useState<SessionResult | null>(null)
   const autoPaused = useRef(false)
   const [cycle, setCycle] = useState(0)
 
-  const dispatch = useCallback((a: Action) => {
-    const { ps: next, fx } = reduce(psRef.current, a, Date.now(), ctx.current)
-    psRef.current = next
-    setPs(next)
-    runEffects(fx, ctx.current)
-  }, [])
+  const dispatch = useCallback(
+    (a: Action) => {
+      const { ps: next, fx } = reduce(psRef.current, a, Date.now(), ctx.current)
+      psRef.current = next
+      setPs(next)
+      runEffects(fx, ctx.current)
+      const seen = fx.flatMap((e) => (e.t === 'seen' ? [e.id] : []))
+      if (seen.length) update((s) => markSeen(s, seen))
+    },
+    [update],
+  )
 
   // horloge
   useEffect(() => {
@@ -112,48 +123,56 @@ export function Player({ initial, onClose }: { initial: PlayerState; onClose: ()
   }, [ps.status, result, finishWith, onClose])
 
   const step = ps.steps[ps.i] as Step | undefined
-  const repSet = ps.status === 'run' && step?.k === 'set' && !isHold(step)
+  const repSet =
+    ps.status === 'run' && step?.k === 'set' && !isHold(step) && ps.phase !== 'discover'
   const tempo = step?.k === 'set' ? ANIMS[step.id]?.tempo : undefined
-  useMetronome(state.metro && repSet && state.sound, tempo, `${ps.i}-${cycle}`)
+  useMetronome(state.metro && repSet && state.sound && !ps.pausedAll, tempo, `${ps.i}-${cycle}`)
+
+  /** Met en pause « pour l'instant » (fenêtre ouverte) : on reprendra à la fermeture. */
+  const holdOn = useCallback(() => {
+    if (psRef.current.status !== 'run' || psRef.current.pausedAll) return
+    dispatch({ type: 'pause' })
+    autoPaused.current = true
+  }, [dispatch])
+  const holdOff = useCallback(() => {
+    if (!autoPaused.current) return
+    autoPaused.current = false
+    dispatch({ type: 'resume' })
+  }, [dispatch])
 
   const openQuit = useCallback(() => {
     if (psRef.current.status !== 'run') return
-    const t = psRef.current.timer
-    if (t && !t.paused) {
-      dispatch({ type: 'pause' })
-      autoPaused.current = true
-    }
+    holdOn()
     setQuit(true)
-  }, [dispatch])
-  // bouton retour d'Android pendant la séance : on demande avant de quitter
+  }, [holdOn])
+  // bouton retour d'Android pendant la séance : on demande toujours avant de quitter
   useBackClose(!result, openQuit, true)
   useBackClose(!!result, onClose)
 
-  const closeQuit = () => {
-    setQuit(false)
-    if (autoPaused.current) {
-      autoPaused.current = false
-      dispatch({ type: 'resume' })
-    }
+  const openReview = (id: string) => {
+    holdOn()
+    setReview(id)
   }
 
   const pct = result ? 100 : progressPct(ps)
-  const timed = ps.status === 'run' && isTimed(ps)
+  const running = ps.status === 'run'
   const cls =
-    result || ps.status !== 'run'
+    result || !running
       ? ps.status === 'feedback' && !result
         ? 'ov work'
         : 'ov'
-      : step?.k === 'warm'
-        ? 'ov warm'
-        : step?.k === 'set' || step?.k === 'fin'
-          ? 'ov work'
-          : 'ov'
+      : ps.pausedAll || ps.phase === 'intro' || ps.phase === 'discover'
+        ? 'ov'
+        : step?.k === 'warm'
+          ? 'ov warm'
+          : step?.k === 'set' || step?.k === 'fin'
+            ? 'ov work'
+            : 'ov'
 
   const bar = (
     <>
       <div className="pbar">
-        {!result && ps.status === 'run' && (
+        {!result && running && (
           <button className="pbtn" onClick={openQuit}>
             Quitter
           </button>
@@ -167,9 +186,9 @@ export function Player({ initial, onClose }: { initial: PlayerState; onClose: ()
             update((s) => ({ ...s, voice: !s.voice }))
           }}
         >
-          Voix : {state.voice ? 'oui' : 'non'}
+          {state.voice ? 'Voix' : 'Voix coupée'}
         </button>
-        {repSet && tempo && (
+        {repSet && tempo && !ps.pausedAll && (
           <button
             className="pbtn"
             aria-pressed={state.metro}
@@ -181,12 +200,15 @@ export function Player({ initial, onClose }: { initial: PlayerState; onClose: ()
             Tempo
           </button>
         )}
-        {timed && (
+        {!result && running && (
           <button
             className="pbtn"
-            onClick={() => dispatch({ type: ps.timer?.paused ? 'resume' : 'pause' })}
+            onClick={() => {
+              autoPaused.current = false
+              dispatch({ type: ps.pausedAll ? 'resume' : 'pause' })
+            }}
           >
-            {ps.timer?.paused ? 'Reprendre' : 'Pause'}
+            {ps.pausedAll ? 'Reprendre' : 'Pause'}
           </button>
         )}
       </div>
@@ -199,8 +221,18 @@ export function Player({ initial, onClose }: { initial: PlayerState; onClose: ()
     </>
   )
 
+  const move = currentMove(ps)
+
+  // nouvel écran : on revient en haut
+  const ovRef = useRef<HTMLDivElement>(null)
+  const screenKey = `${ps.i}-${ps.phase}-${ps.status}-${ps.pausedAll}-${!!result}`
+  useEffect(() => {
+    ovRef.current?.scrollTo(0, 0)
+  }, [screenKey])
+
   return createPortal(
     <div
+      ref={ovRef}
       className={cls}
       role="dialog"
       aria-modal="true"
@@ -213,6 +245,15 @@ export function Player({ initial, onClose }: { initial: PlayerState; onClose: ()
           <Result r={result} onClose={onClose} name={state.profile?.name ?? ''} />
         ) : ps.status === 'feedback' ? (
           <FeedbackView ps={ps} name={state.profile?.name ?? ''} onPick={finishWith} />
+        ) : ps.pausedAll && !quit && !review && !pain ? (
+          <PauseView
+            onResume={() => {
+              autoPaused.current = false
+              dispatch({ type: 'resume' })
+            }}
+            onReview={move ? () => setReview(move) : undefined}
+            onQuit={openQuit}
+          />
         ) : step ? (
           <StepView
             ps={ps}
@@ -221,13 +262,10 @@ export function Player({ initial, onClose }: { initial: PlayerState; onClose: ()
             metro={state.metro && state.sound && !!tempo}
             cycle={`${ps.i}-${cycle}`}
             onPain={() => {
-              const t = psRef.current.timer
-              if (t && !t.paused) {
-                dispatch({ type: 'pause' })
-                autoPaused.current = true
-              }
+              holdOn()
               setPain(true)
             }}
+            onReview={openReview}
             onChoose={(c) => dispatch({ type: 'choose', choice: c })}
             fullMin={Math.max(1, Math.round(plan(state, 'full').est / 60) - 2)}
           />
@@ -235,11 +273,23 @@ export function Player({ initial, onClose }: { initial: PlayerState; onClose: ()
       </div>
 
       {quit && (
-        <Modal onClose={closeQuit} label="Arrêter la séance">
+        <Modal
+          onClose={() => {
+            setQuit(false)
+            holdOff()
+          }}
+          label="Arrêter la séance"
+        >
           <h2>Arrêter la séance ?</h2>
           <p>{quitMessage(ps)}</p>
           <div className="row" style={{ marginTop: 18 }}>
-            <button className="btn ink" onClick={closeQuit}>
+            <button
+              className="btn ink"
+              onClick={() => {
+                setQuit(false)
+                holdOff()
+              }}
+            >
               Continuer
             </button>
             <button
@@ -255,14 +305,35 @@ export function Player({ initial, onClose }: { initial: PlayerState; onClose: ()
           </div>
         </Modal>
       )}
+      {review && (
+        <Modal
+          onClose={() => {
+            setReview(null)
+            holdOff()
+          }}
+          label="Revoir le mouvement"
+        >
+          <h2>{moveName(review, step)}</h2>
+          <p className="mut">Séance en pause pendant que tu regardes.</p>
+          <MoveGuide id={review} compact />
+          <div className="row" style={{ marginTop: 18 }}>
+            <button
+              className="btn ink full"
+              onClick={() => {
+                setReview(null)
+                holdOff()
+              }}
+            >
+              Reprendre la séance
+            </button>
+          </div>
+        </Modal>
+      )}
       {pain && (
         <Modal
           onClose={() => {
             setPain(false)
-            if (autoPaused.current) {
-              autoPaused.current = false
-              dispatch({ type: 'resume' })
-            }
+            holdOff()
           }}
           label="Douleur"
         >
@@ -290,10 +361,7 @@ export function Player({ initial, onClose }: { initial: PlayerState; onClose: ()
               className="btn"
               onClick={() => {
                 setPain(false)
-                if (autoPaused.current) {
-                  autoPaused.current = false
-                  dispatch({ type: 'resume' })
-                }
+                holdOff()
               }}
             >
               C’est juste une courbature, je continue
@@ -308,11 +376,51 @@ export function Player({ initial, onClose }: { initial: PlayerState; onClose: ()
 
 // ---------- vues des étapes
 
+function GoButton({ onGo, label = 'Go' }: { onGo: () => void; label?: string }) {
+  return (
+    <button className="go-btn" onClick={onGo} aria-label={`${label} : démarrer le chrono`}>
+      {label}
+    </button>
+  )
+}
+
+function PauseView({
+  onResume,
+  onReview,
+  onQuit,
+}: {
+  onResume: () => void
+  onReview?: () => void
+  onQuit: () => void
+}) {
+  return (
+    <>
+      <p className="lab">Séance en pause</p>
+      <h2 className="exn">Pause</h2>
+      <p className="how">Rien ne bouge tant que tu ne reprends pas. Bois un peu d’eau.</p>
+      <div className="ctrl col">
+        <button className="btn ink big" onClick={onResume}>
+          Reprendre
+        </button>
+        {onReview && (
+          <button className="btn big" onClick={onReview}>
+            Revoir le mouvement
+          </button>
+        )}
+        <button className="btn" onClick={onQuit}>
+          Quitter la séance
+        </button>
+      </div>
+    </>
+  )
+}
+
 function StepView({
   ps,
   step: s,
   dispatch,
   onPain,
+  onReview,
   onChoose,
   fullMin,
   metro,
@@ -322,6 +430,7 @@ function StepView({
   step: Step
   dispatch: (a: Action) => void
   onPain: () => void
+  onReview: (id: string) => void
   onChoose: (c: 'full' | 'mini' | 'stop') => void
   fullMin: number
   metro: boolean
@@ -329,13 +438,86 @@ function StepView({
 }) {
   const rem = remaining(ps)
   const dur = ps.timer?.dur ?? 1
-  if (s.k === 'warm' || s.k === 'fin')
+
+  // décompte de départ (après « Je suis prêt »)
+  if (ps.phase === 'intro') {
+    const first = s.k === 'set' ? X[s.id].n : s.k === 'warm' || s.k === 'fin' ? s.n : ''
     return (
+      <>
+        <p className="lab">Prêt ? On commence dans…</p>
+        <TimerRing rem={rem} dur={dur} label="décompte" />
+        {first && (
+          <p className="unit">
+            D’abord : <b>{first}</b>
+          </p>
+        )}
+        <div className="ctrl">
+          <button className="btn" onClick={() => dispatch({ type: 'skip' })}>
+            Passer le décompte
+          </button>
+        </div>
+      </>
+    )
+  }
+
+  // découverte d'un nouvel exercice
+  if (ps.phase === 'discover' && s.k === 'set') {
+    return (
+      <div className="discover">
+        <p className="lab">Nouvel exercice · prends 1 minute pour regarder</p>
+        <h2 className="exn">{X[s.id].n}</h2>
+        <MoveGuide id={s.id} compact />
+        <div className="ctrl sticky-go">
+          <button className="btn ink big full" onClick={() => dispatch({ type: 'understood' })}>
+            J’ai compris
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const reviewBtn = (id: string) => (
+    <button className="chipbtn" onClick={() => onReview(id)}>
+      <span>Revoir le mouvement</span>
+    </button>
+  )
+
+  if (s.k === 'warm' || s.k === 'fin') {
+    const lab = (
       <>
         <p className="lab">
           {s.k === 'warm' ? 'Échauffement' : 'Défi final'} · {s.i}/{s.of}
         </p>
         <h2 className="exn">{s.n}</h2>
+      </>
+    )
+    if (ps.phase === 'wait')
+      return (
+        <>
+          {lab}
+          <Figure id={s.id} className="stage-fig" label={s.n} />
+          <p className="how">
+            {s.how} {s.k === 'fin' ? '30 secondes à fond.' : `${s.dur} secondes.`}
+          </p>
+          <GoButton onGo={() => dispatch({ type: 'go' })} />
+          <div className="ctrl">
+            <button className="btn sm" onClick={() => dispatch({ type: 'skip' })}>
+              Passer
+            </button>
+          </div>
+        </>
+      )
+    if (ps.phase === 'count')
+      return (
+        <>
+          {lab}
+          <p className="unit">Prêt…</p>
+          <TimerRing rem={rem} dur={dur} label="décompte" />
+        </>
+      )
+    return (
+      <>
+        {lab}
         <Figure id={s.id} className="stage-fig" label={s.n} />
         <TimerRing rem={rem} dur={dur} />
         <p className="how">
@@ -347,8 +529,10 @@ function StepView({
             Passer
           </button>
         </div>
+        <div className="tools">{reviewBtn(s.id)}</div>
       </>
     )
+  }
   if (s.k === 'rest') {
     const nx = nextWork(ps.steps, ps.i)
     return (
@@ -364,9 +548,9 @@ function StepView({
           </button>
         </div>
         {nx && (
-          <div className="nextp">
+          <button className="nextp" onClick={() => onReview(nx.id)}>
             <Figure id={nx.id} label={nx.k === 'set' ? X[nx.id].n : nx.n} />
-            <div>
+            <span>
               Ensuite : <b>{nx.k === 'set' ? X[nx.id].n : nx.n}</b>
               {nx.k === 'set'
                 ? ` · ${tgtTxt(nx.id, nx.tgt)}${uniS(X[nx.id])} · série ${nx.set}/${nx.of}`
@@ -374,9 +558,9 @@ function StepView({
                   ? ' · 30 s à fond'
                   : ''}
               <br />
-              <small>{nx.k === 'set' ? X[nx.id].how : nx.how}</small>
-            </div>
-          </div>
+              <small>Touche pour revoir le mouvement</small>
+            </span>
+          </button>
         )}
       </>
     )
@@ -416,21 +600,22 @@ function StepView({
   )
   const how =
     s.set === 1 ? (
-      <>
-        <p className="how">{x.how}</p>
-        <p className="tip">{x.tip}</p>
-      </>
+      <div className="set-guide">
+        <GuideBullets id={s.id} />
+      </div>
     ) : (
-      <details>
+      <details className="set-guide">
         <summary>Comment faire ?</summary>
-        <p className="how">{x.how}</p>
-        <p className="tip">{x.tip}</p>
+        <GuideBullets id={s.id} />
       </details>
     )
-  const painBtn = (
-    <button className="chipbtn" onClick={onPain}>
-      <span>Douleur ?</span>
-    </button>
+  const tools = (
+    <div className="tools">
+      {reviewBtn(s.id)}
+      <button className="chipbtn" onClick={onPain}>
+        <span>Douleur ?</span>
+      </button>
+    </div>
   )
   if (x.t === 'r')
     return (
@@ -460,8 +645,33 @@ function StepView({
             Série terminée
           </button>
         </div>
-        <div className="tools">{painBtn}</div>
+        {tools}
         {how}
+      </>
+    )
+  if (ps.phase === 'wait')
+    return (
+      <>
+        {lab}
+        <p className="unit">
+          {ps.side > 1
+            ? 'Change de côté, puis touche Go'
+            : `Mets-toi en position · ${s.tgt} s${uniS(x)}`}
+        </p>
+        <Figure id={s.id} className="stage-fig" label={x.n} />
+        <GoButton onGo={() => dispatch({ type: 'go' })} />
+        {tools}
+        {ps.side === 1 && how}
+      </>
+    )
+  if (ps.phase === 'count')
+    return (
+      <>
+        {lab}
+        <p className="unit">
+          {ps.sides === 2 ? (ps.side === 1 ? 'Premier côté' : 'Deuxième côté') : 'Prêt…'}
+        </p>
+        <TimerRing rem={rem} dur={dur} label="décompte" />
       </>
     )
   if (ps.phase === 'ready')
@@ -497,7 +707,7 @@ function StepView({
             J’ai lâché
           </button>
         </div>
-        <div className="tools">{painBtn}</div>
+        {tools}
       </>
     )
   if (ps.phase === 'switch')
@@ -610,7 +820,7 @@ function Result({ r, onClose, name }: { r: SessionResult; onClose: () => void; n
           <div key={id} className="hl">
             <b>Nouvel exercice débloqué : {X[id].n}</b>
             <br />
-            <small>{X[id].how}</small>
+            <small>Tu le découvriras en détail au début de ta prochaine séance.</small>
           </div>
         ))}
         {r.downs.map((id) => (

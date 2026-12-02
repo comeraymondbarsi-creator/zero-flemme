@@ -562,3 +562,371 @@ export const MONL = [
   'novembre',
   'décembre',
 ]
+
+// ---------- V2.1 : guide visuel de chaque exercice
+
+/** Muscles qui travaillent (mis en orange sur le personnage). */
+export type Muscle =
+  | 'chest'
+  | 'shoulders'
+  | 'triceps'
+  | 'biceps'
+  | 'back'
+  | 'abs'
+  | 'obliques'
+  | 'glutes'
+  | 'quads'
+  | 'calves'
+
+export const MUSCLE_NAMES: Record<Muscle, string> = {
+  chest: 'pectoraux',
+  shoulders: 'épaules',
+  triceps: 'triceps',
+  biceps: 'biceps',
+  back: 'dos',
+  abs: 'abdos',
+  obliques: 'obliques',
+  glutes: 'fessiers',
+  quads: 'cuisses',
+  calves: 'mollets',
+}
+
+/** Articulations du personnage (côté devant) utilisables pour les repères. */
+export type Joint = 'head' | 'shoulder' | 'elbow' | 'hand' | 'hip' | 'knee' | 'ankle'
+
+/**
+ * Repère dessiné sur l'image :
+ * - line : ligne droite entre deux articulations (« corps droit ») ;
+ * - arrow : sens du mouvement (vers le haut, le bas, l'avant, l'arrière) ;
+ * - angle : arc à une articulation (« coudes à 45° », « 90° »).
+ */
+export type Cue =
+  | { k: 'line'; from: Joint; to: Joint; label: string }
+  | { k: 'arrow'; at: Joint; dir: 'up' | 'down' | 'fwd' | 'back'; label: string; back?: string }
+  | { k: 'angle'; at: Joint; label: string }
+
+export interface MoveError {
+  /** identifiant (sert à retrouver la pose « mauvaise » dans anim/poses.ts) */
+  id: string
+  /** l'erreur, en quelques mots */
+  bad: string
+  /** comment corriger */
+  fix: string
+}
+
+export interface Guide {
+  /** « Place-toi » (12 mots max) */
+  setup: string
+  /** « Fais » (12 mots max) */
+  move: string
+  /** « Attention » (12 mots max) */
+  watch: string
+  muscles: Muscle[]
+  /** 2 repères maximum */
+  cues: Cue[]
+  /** 1 ou 2 erreurs fréquentes */
+  errors: MoveError[]
+}
+
+const line = (from: Joint, to: Joint, label: string): Cue => ({ k: 'line', from, to, label })
+/** Flèche : sens du mouvement au départ (label), et texte de la flèche inverse au retour (back). */
+const arrow = (
+  at: Joint,
+  dir: 'up' | 'down' | 'fwd' | 'back',
+  label: string,
+  back?: string,
+): Cue => ({ k: 'arrow', at, dir, label, back })
+const angle = (at: Joint, label: string): Cue => ({ k: 'angle', at, label })
+const err = (id: string, bad: string, fix: string): MoveError => ({ id, bad, fix })
+
+const SAG = err('sag', 'Dos creusé, hanches qui tombent', 'Serre les abdos et les fesses')
+const PIKE = err('pike', 'Fesses en l’air', 'Hanches alignées avec les épaules')
+const BODY = line('ankle', 'shoulder', 'corps droit')
+
+export const GUIDE: Record<string, Guide> = {
+  p1: {
+    setup: 'Mains sur le mur à hauteur d’épaules, pieds reculés.',
+    move: 'Plie les coudes, poitrine vers le mur, puis pousse.',
+    watch: 'Corps droit comme une planche, du talon à la tête.',
+    muscles: ['chest', 'triceps', 'shoulders'],
+    cues: [BODY, arrow('shoulder', 'fwd', 'vers le mur', 'pousse')],
+    errors: [err('pike', 'Fesses en arrière', 'Serre les fesses, corps aligné')],
+  },
+  p2: {
+    setup: 'Mains sur le bord d’un lit ou d’un canapé.',
+    move: 'Descends la poitrine vers le bord, puis pousse fort.',
+    watch: 'Coudes à 45°, hanches alignées avec les épaules.',
+    muscles: ['chest', 'triceps', 'shoulders'],
+    cues: [BODY, angle('elbow', 'coudes à 45°')],
+    errors: [SAG],
+  },
+  p3: {
+    setup: 'Genoux au sol, mains un peu plus larges que les épaules.',
+    move: 'Descends la poitrine près du sol, puis pousse.',
+    watch: 'Corps droit des genoux jusqu’à la tête.',
+    muscles: ['chest', 'triceps', 'shoulders'],
+    cues: [
+      line('knee', 'shoulder', 'corps droit'),
+      arrow('shoulder', 'down', 'descends', 'pousse'),
+    ],
+    errors: [err('pike', 'Fesses en l’air', 'Hanches alignées genoux-épaules')],
+  },
+  p4: {
+    setup: 'Mains un peu plus larges que les épaules, sur les orteils.',
+    move: 'Descends la poitrine près du sol, puis pousse fort.',
+    watch: 'Coudes à 45°, abdos serrés, corps bien droit.',
+    muscles: ['chest', 'triceps', 'shoulders', 'abs'],
+    cues: [BODY, angle('elbow', 'coudes à 45°')],
+    errors: [SAG, err('half', 'Descente trop courte', 'Poitrine à un poing du sol')],
+  },
+  p5: {
+    setup: 'Mains rapprochées sous la poitrine, en forme de losange.',
+    move: 'Descends en gardant les coudes contre le corps.',
+    watch: 'Coudes près des côtes, jamais écartés.',
+    muscles: ['triceps', 'chest'],
+    cues: [BODY, arrow('shoulder', 'down', 'descends', 'pousse')],
+    errors: [SAG],
+  },
+  p6: {
+    setup: 'Pieds sur une chaise ou un lit, mains au sol.',
+    move: 'Descends la tête devant les mains, puis pousse.',
+    watch: 'Corps droit, ne laisse pas pendre le ventre.',
+    muscles: ['shoulders', 'chest', 'triceps'],
+    cues: [BODY, arrow('shoulder', 'down', 'descends', 'pousse')],
+    errors: [PIKE],
+  },
+  p7: {
+    setup: 'Mains très écartées, un bras part tendu sur le côté.',
+    move: 'Descends vers une main, l’autre bras reste tendu.',
+    watch: 'Alterne les côtés, corps bien droit.',
+    muscles: ['chest', 'triceps', 'shoulders'],
+    cues: [BODY, arrow('shoulder', 'down', 'vers une main', 'pousse')],
+    errors: [SAG],
+  },
+  p8: {
+    setup: 'Mains au niveau du ventre, doigts tournés vers les pieds.',
+    move: 'Penche les épaules loin devant, puis fais la pompe.',
+    watch: 'Échauffe tes poignets avant. Arrête si ça tire.',
+    muscles: ['shoulders', 'chest', 'triceps', 'abs'],
+    cues: [arrow('shoulder', 'fwd', 'épaules devant'), BODY],
+    errors: [err('nolean', 'Épaules au-dessus des mains', 'Penche-toi bien vers l’avant')],
+  },
+  l1: {
+    setup: 'À plat ventre, front près du sol, bras devant.',
+    move: 'Lève les bras en Y, puis en T, puis en W.',
+    watch: 'Serre les omoplates, la nuque reste longue.',
+    muscles: ['back', 'shoulders'],
+    cues: [arrow('hand', 'up', 'bras tendus')],
+    errors: [err('bent', 'Bras pliés en Y', 'Bras bien tendus, comme un Y')],
+  },
+  l2: {
+    setup: 'À plat ventre, bras tendus devant toi.',
+    move: 'Décolle bras et jambes du sol, et tiens.',
+    watch: 'Regarde le sol pour protéger ta nuque.',
+    muscles: ['back', 'glutes'],
+    cues: [arrow('hand', 'up', 'bras levés'), arrow('ankle', 'up', 'jambes levées')],
+    errors: [err('neck', 'Tête relevée, nuque tirée', 'Regarde le sol')],
+  },
+  l3: {
+    setup: 'Buste penché, dos droit, sac dans les mains.',
+    move: 'Tire le sac vers le nombril, coudes en arrière.',
+    watch: 'Dos plat du début à la fin.',
+    muscles: ['back', 'biceps'],
+    cues: [line('hip', 'shoulder', 'dos plat'), arrow('elbow', 'down', 'descends', 'tire')],
+    errors: [err('upright', 'Buste trop redressé', 'Penche-toi, dos plat')],
+  },
+  l4: {
+    setup: 'Allongé sous la table, mains au bord, genoux pliés.',
+    move: 'Tire ta poitrine vers la table, puis redescends lentement.',
+    watch: 'Vérifie d’abord que la table ne bascule pas.',
+    muscles: ['back', 'biceps'],
+    cues: [line('knee', 'shoulder', 'corps droit'), arrow('shoulder', 'down', 'descends', 'tire')],
+    errors: [err('sag', 'Fesses qui tombent', 'Hanches hautes, corps droit')],
+  },
+  l5: {
+    setup: 'Sous la table, jambes tendues, talons au sol.',
+    move: 'Tire ta poitrine vers le bord, corps gainé.',
+    watch: 'Corps droit comme une planche, du talon à la tête.',
+    muscles: ['back', 'biceps', 'abs'],
+    cues: [BODY, arrow('shoulder', 'down', 'descends', 'tire')],
+    errors: [err('sag', 'Fesses qui tombent', 'Serre les fesses, corps droit')],
+  },
+  l6: {
+    setup: 'Suspendu à la barre, bras tendus.',
+    move: 'Tire les épaules vers le bas, sans plier les coudes.',
+    watch: 'Pas de balancement, respire calmement.',
+    muscles: ['back', 'shoulders'],
+    cues: [arrow('shoulder', 'down', 'épaules basses')],
+    errors: [err('bent', 'Bras pliés', 'Bras tendus : ce sont les épaules qui travaillent')],
+  },
+  l7: {
+    setup: 'Monte en haut de la barre avec une chaise.',
+    move: 'Descends le plus lentement possible, en 5 secondes.',
+    watch: 'Contrôle jusqu’aux bras complètement tendus.',
+    muscles: ['back', 'biceps'],
+    cues: [arrow('shoulder', 'down', 'descends lentement', 'remonte')],
+    errors: [err('swing', 'Jambes qui balancent', 'Corps calme et gainé')],
+  },
+  l8: {
+    setup: 'Mains en pronation, largeur d’épaules, bras tendus.',
+    move: 'Tire jusqu’au menton au-dessus de la barre.',
+    watch: 'Pas d’élan : le corps reste calme.',
+    muscles: ['back', 'biceps'],
+    cues: [arrow('shoulder', 'down', 'descends', 'tire')],
+    errors: [
+      err('swing', 'Élan avec les jambes', 'Corps gainé, sans balancer'),
+      err('half', 'Menton sous la barre', 'Monte le menton au-dessus'),
+    ],
+  },
+  l9: {
+    setup: 'Sac léger sur le dos, mains en pronation.',
+    move: 'Tire jusqu’au menton au-dessus de la barre.',
+    watch: 'Ajoute du poids petit à petit.',
+    muscles: ['back', 'biceps'],
+    cues: [arrow('shoulder', 'down', 'descends', 'tire')],
+    errors: [err('swing', 'Élan avec les jambes', 'Corps gainé, sans balancer')],
+  },
+  g1: {
+    setup: 'Tiens-toi à une porte, pieds largeur d’épaules.',
+    move: 'Descends les fesses en arrière, puis remonte.',
+    watch: 'Talons au sol tout le long.',
+    muscles: ['quads', 'glutes'],
+    cues: [arrow('hip', 'down', 'fesses en arrière', 'remonte')],
+    errors: [err('lean', 'Buste qui tombe en avant', 'Poitrine fière, regard devant')],
+  },
+  g2: {
+    setup: 'Pieds largeur d’épaules, pointes un peu ouvertes.',
+    move: 'Descends cuisses parallèles au sol, puis remonte.',
+    watch: 'Dos droit, talons au sol, genoux vers les pieds.',
+    muscles: ['quads', 'glutes'],
+    cues: [arrow('hip', 'down', 'descends', 'remonte'), line('hip', 'shoulder', 'dos droit')],
+    errors: [
+      err('lean', 'Buste trop penché', 'Poitrine fière, regard devant'),
+      err('half', 'Squat trop haut', 'Descends jusqu’aux cuisses parallèles au sol'),
+    ],
+  },
+  g3: {
+    setup: 'Debout, pieds écartés largeur de hanches.',
+    move: 'Grand pas devant, genou arrière vers le sol.',
+    watch: 'Buste droit, genou avant au-dessus de la cheville.',
+    muscles: ['quads', 'glutes'],
+    cues: [line('hip', 'shoulder', 'buste droit'), angle('knee', '90°')],
+    errors: [err('kneefwd', 'Genou avant qui dépasse les orteils', 'Fais un plus grand pas')],
+  },
+  g4: {
+    setup: 'Dos à une chaise, pied arrière posé dessus.',
+    move: 'Descends sur la jambe avant, puis remonte.',
+    watch: 'Genou avant au-dessus de la cheville.',
+    muscles: ['quads', 'glutes'],
+    cues: [arrow('hip', 'down', 'descends', 'remonte'), angle('knee', '90°')],
+    errors: [err('kneefwd', 'Pied avant trop près', 'Avance le pied avant')],
+  },
+  g5: {
+    setup: 'Pieds largeur d’épaules, bras le long du corps.',
+    move: 'Descends en squat, puis saute le plus haut possible.',
+    watch: 'Atterris en douceur, genoux pliés.',
+    muscles: ['quads', 'glutes', 'calves'],
+    cues: [arrow('hip', 'down', 'descends', 'saute')],
+    errors: [err('stiff', 'Atterrir jambes tendues', 'Plie les genoux en touchant le sol')],
+  },
+  g6: {
+    setup: 'En fente, genou arrière près du sol.',
+    move: 'Saute et inverse les jambes en l’air.',
+    watch: 'Buste droit, atterrissage en douceur.',
+    muscles: ['quads', 'glutes', 'calves'],
+    cues: [line('hip', 'shoulder', 'buste droit'), arrow('hip', 'up', 'saute', 'atterris')],
+    errors: [err('lean', 'Buste penché en avant', 'Buste droit, regard devant')],
+  },
+  g7: {
+    setup: 'Sur une jambe, l’autre tendue devant, main au cadre.',
+    move: 'Descends lentement sur une jambe, puis remonte.',
+    watch: 'Aide-toi le moins possible avec les bras.',
+    muscles: ['quads', 'glutes'],
+    cues: [arrow('hip', 'down', 'descends lentement', 'remonte')],
+    errors: [err('half', 'Descente trop courte', 'Descends le plus bas possible, en contrôle')],
+  },
+  g8: {
+    setup: 'Sur une jambe, l’autre tendue devant, bras devant.',
+    move: 'Descends complètement sur une jambe, puis remonte.',
+    watch: 'Talon au sol, genou dans l’axe du pied.',
+    muscles: ['quads', 'glutes', 'abs'],
+    cues: [arrow('hip', 'down', 'descends', 'remonte')],
+    errors: [err('half', 'Descente trop courte', 'Descends le plus bas possible, en contrôle')],
+  },
+  c1: {
+    setup: 'Avant-bras au sol, coudes sous les épaules, genoux posés.',
+    move: 'Serre les abdos et tiens la position.',
+    watch: 'Corps droit des genoux jusqu’à la tête.',
+    muscles: ['abs'],
+    cues: [line('knee', 'shoulder', 'corps droit')],
+    errors: [err('pike', 'Fesses en l’air', 'Hanches alignées genoux-épaules')],
+  },
+  c2: {
+    setup: 'Avant-bras au sol, coudes sous les épaules.',
+    move: 'Monte sur la pointe des pieds et tiens.',
+    watch: 'Ni fesses en l’air, ni dos creusé.',
+    muscles: ['abs', 'shoulders'],
+    cues: [BODY],
+    errors: [SAG, PIKE],
+  },
+  c3: {
+    setup: 'Sur le dos, bras vers le plafond, genoux à 90°.',
+    move: 'Descends un bras et la jambe opposée, puis reviens.',
+    watch: 'Bas du dos collé au sol.',
+    muscles: ['abs'],
+    cues: [angle('knee', '90°')],
+    errors: [err('arch', 'Bas du dos qui décolle', 'Plaque le dos au sol')],
+  },
+  c4: {
+    setup: 'Sur un avant-bras, de côté, pieds l’un sur l’autre.',
+    move: 'Monte les hanches et tiens.',
+    watch: 'Ne laisse pas tomber la hanche.',
+    muscles: ['obliques', 'abs'],
+    cues: [line('ankle', 'shoulder', 'corps aligné')],
+    errors: [err('sag', 'Hanche qui tombe', 'Pousse la hanche vers le plafond')],
+  },
+  c5: {
+    setup: 'Sur le dos, genoux ramenés vers la poitrine.',
+    move: 'Décolle les épaules et les pieds, et tiens.',
+    watch: 'Bas du dos plaqué au sol.',
+    muscles: ['abs'],
+    cues: [arrow('shoulder', 'up', 'épaules décollées')],
+    errors: [err('arch', 'Bas du dos qui décolle', 'Plaque le dos au sol')],
+  },
+  c6: {
+    setup: 'Sur le dos, bras et jambes tendus.',
+    move: 'Décolle épaules et jambes, comme une banane.',
+    watch: 'Si le dos se creuse, plie un peu les jambes.',
+    muscles: ['abs'],
+    cues: [arrow('ankle', 'up', 'jambes décollées')],
+    errors: [err('arch', 'Dos creusé', 'Bas du dos plaqué au sol')],
+  },
+  c7: {
+    setup: 'Sur le dos, jambes tendues, mains sous les fesses.',
+    move: 'Monte les jambes à la verticale, puis redescends lentement.',
+    watch: 'Ne touche pas le sol en bas.',
+    muscles: ['abs'],
+    cues: [arrow('ankle', 'down', 'descends lentement', 'remonte')],
+    errors: [err('arch', 'Dos creusé en bas', 'Plaque le dos, descends moins bas')],
+  },
+  c8: {
+    setup: 'Mains sur deux chaises stables, bras tendus.',
+    move: 'Soulève fesses et pieds, genoux pliés, et tiens.',
+    watch: 'Épaules basses, loin des oreilles.',
+    muscles: ['abs', 'triceps', 'shoulders'],
+    cues: [arrow('shoulder', 'down', 'épaules basses')],
+    errors: [err('bent', 'Bras pliés', 'Bras tendus, pousse sur les chaises')],
+  },
+  c9: {
+    setup: 'Suspendu à la barre, bras tendus.',
+    move: 'Monte les genoux vers la poitrine sans te balancer.',
+    watch: 'Redescends lentement, sans élan.',
+    muscles: ['abs'],
+    cues: [arrow('knee', 'down', 'redescends lentement', 'genoux vers la poitrine')],
+    errors: [err('swing', 'Corps qui balance', 'Gaine-toi, monte sans élan')],
+  },
+}
+
+/** Lien vers une recherche YouTube pour voir l'exo en vidéo. */
+export const videoUrl = (name: string) =>
+  `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} exercice technique`).replace(/%20/g, '+')}`

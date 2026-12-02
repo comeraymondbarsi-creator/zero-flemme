@@ -28,9 +28,49 @@ Après chaque étape : `npm test` + `npm run build`, puis on coche.
 - [x] 12. Test dans le navigateur en taille téléphone + corrections
 - [x] 13. Déploiement gratuit (GitHub Pages) + README en français simple
 
+## V2.1 : départ quand je veux, mouvements clairs (voir `AMELIORATIONS.md`)
+
+Choix : l'état passe en version 3 avec migration douce (`autoChain` désactivé par défaut,
+`seen` = exos déjà faits dans l'historique). Une sauvegarde V1 ou V2 s'importe toujours.
+
+### 1. C'est moi qui décide quand je commence
+
+- [x] État : réglage « Enchaînement automatique » (désactivé par défaut) + exos déjà vus, avec migration + tests
+- [x] Machine de séance : décompte 5-4-3-2-1 au départ, exos chronométrés en attente d'un « Go » + 3-2-1, pause partout, écran « Découverte » ; tests auto/manuel
+- [x] Écran « Prépare-toi » avant toute séance (résumé, matériel à cocher, réglages rapides, « Je suis prêt », « Pas maintenant »)
+- [x] Séance : bouton « Go », « Revoir le mouvement », pause partout, « Quitter » toujours confirmé ; réglage dans Profil
+
+### 2. Des mouvements vraiment clairs
+
+- [x] Données : 3 puces (Place-toi / Fais / Attention, 12 mots max), 2 repères max, 1-2 erreurs fréquentes, muscles travaillés, pour chaque exo + tests
+- [x] Nouveau personnage : membres épais arrondis, buste avec volume, profondeur (fond plus foncé), muscles en orange, sol et accessoires dessinés
+- [x] Démo en 3 temps (Départ / Milieu / Retour), ralenti puis vitesse normale, Lecture/Pause, Ralenti, repères dessinés
+- [x] Erreurs fréquentes (image ✗ à côté de l'image ✓) + lien « Voir une vidéo »
+- [x] Écran « Découverte » au premier passage d'un exo (ou juste débloqué)
+- [x] Captures Playwright de chaque animation (390 × 844), correction de celles qui ne ressemblent pas au vrai mouvement
+- [ ] Test en 390 × 844, puis redéploiement
+
+### Animations vérifiées une par une (captures Playwright : `npm run capture`)
+
+Les 48 animations (34 exos, 8 échauffements, 6 défis cardio) ont été capturées en 390 × 844 et relues.
+Corrigées :
+
+- **l1 Y-T-W au sol** : vue de côté illisible (le « T » ressemblait à un bras levé vers le plafond)
+  → dessinée vue de dessus : Y, T et W se reconnaissent. Erreur montrée : bras pliés en Y.
+- **c5 Hollow body groupé** : bras et genoux emmêlés → bras tendus le long des tibias.
+- **w1 / f3 Jumping jacks** et **f6 Patineur** : vus de face, mais dessinés avec un œil et des pieds
+  de profil → plus d'œil, pieds tournés vers l'extérieur.
+- **g3 / g4 erreur « genou trop en avant »** : différence trop discrète → pied avant nettement reculé.
+- **Flèches de sens** (l3, l4, l5, l7, l8, l9, c7, c9, g1, g2, g4, g5, g6, g7, g8, p1, p3 à p7) :
+  au « Départ » elles montrent la phase qui suit, au « Retour » la flèche inverse avec son propre texte
+  (« tire », « pousse », « remonte »…). Les gainages gardent leurs flèches.
+- **Textes des repères** qui sortaient du cadre (l2, c5, c6, c7…) → coupés sur 2 lignes et gardés dedans.
+
 ## Notes de reprise
 
-- Tests : `npm test` (158 tests), `npm run lint`, `npm run build` : tout passe.
+- Tests : `npm test` (242 tests), `npm run lint`, `npm run build` : tout passe.
+- V2.1 testée en 390 × 844 (clair et sombre) avec Playwright : `node scripts/capture-screens.mjs`
+  (Prépare-toi, décompte, Go, 3-2-1, Découverte, série, Revoir le mouvement, pause).
 - Testé dans le navigateur en 375 × 812 (clair et sombre) : onboarding, accueil, séance complète
   (échauffement, séries, repos, gainage, douleur, défi cardio, ressenti, résultat, récompenses),
   arbre, progrès, profil, import V1, bouton retour, mode hors ligne (service worker).

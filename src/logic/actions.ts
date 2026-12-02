@@ -285,8 +285,27 @@ export function completeQuest(s: State, now = new Date()): { state: State; resul
 
 /** Tout effacer (garde les réglages de son et de thème). */
 export function resetAll(s: State, now = new Date()): State {
-  return { ...blank(now), voice: s.voice, metro: s.metro, sound: s.sound, theme: s.theme }
+  return {
+    ...blank(now),
+    voice: s.voice,
+    metro: s.metro,
+    sound: s.sound,
+    theme: s.theme,
+    autoChain: s.autoChain,
+  }
 }
+
+/** L'exo a été découvert (écran « Découverte » validé). */
+export function markSeen(s: State, ids: string[], now = new Date()): State {
+  const add = ids.filter((id) => !s.seen[id])
+  if (!add.length) return s
+  const seen = { ...s.seen }
+  for (const id of add) seen[id] = dkey(now)
+  return { ...s, seen }
+}
+
+/** Faut-il montrer l'écran « Découverte » pour cet exo ? */
+export const isNew = (s: State, id: string) => !!X[id] && !s.seen[id]
 
 export const goalOf = (s: State) => GOALS[s.profile?.goal ?? 'muscle']
 export const exName = (id: string) => X[id]?.n ?? id

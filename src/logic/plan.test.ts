@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSteps, mainSteps, plan, warmSteps } from './plan'
+import { buildSteps, equipFor, mainSteps, plan, warmSteps } from './plan'
 import { makeState, session, NOW } from './testUtils'
 
 describe('plan de séance', () => {
@@ -82,5 +82,12 @@ describe('plan de séance', () => {
       const p = plan(makeState({ profile: { dur } }), 'full')
       expect(p.est / 60).toBeLessThan(dur + 6)
     }
+  })
+})
+
+describe('matériel à préparer', () => {
+  it('seulement ce dont la séance a besoin', () => {
+    expect(equipFor(['p4', 'g2', 'l1', 'c2'])).toEqual([])
+    expect(equipFor(['p4', 'g4', 'l9', 'c8'])).toEqual(['chaise', 'barre', 'sac'])
   })
 })

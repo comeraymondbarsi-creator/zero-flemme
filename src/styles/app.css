@@ -1116,7 +1116,7 @@ textarea:focus {
 .pbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 10px var(--gut) 0;
   flex-wrap: wrap;
 }
@@ -1157,8 +1157,9 @@ textarea:focus {
   white-space: nowrap;
 }
 .pbtn {
+  flex: none;
   min-height: 44px;
-  padding: 0 12px;
+  padding: 0 10px;
   border-radius: 10px;
   border: 2px solid currentColor;
   background: transparent;
@@ -1569,42 +1570,147 @@ summary {
   }
 }
 
-/* ---------- personnage animé */
+/* ---------- personnage (V2.1) : corps avec du volume, profondeur, muscles en orange */
 .figure {
   display: block;
   overflow: visible;
+  --fig-near: #6e6158;
+  --fig-body: #3e352f;
+  --fig-far: #1c1714;
+  --fig-mus: #ff4f1a;
+  --fig-musf: #b0360f;
+  --fig-prop: #dccdc1;
+  --fig-propd: #a8968a;
+  --fig-floor: #efe6df;
+  --fig-floorl: #cbbcb0;
+  --fig-eye: #fff3ec;
+  --fig-halo: var(--panel);
 }
-.figure .bone {
-  stroke: currentColor;
-  stroke-width: 5.5;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .figure {
+    --fig-near: #f6ebe3;
+    --fig-body: #d6c7bc;
+    --fig-far: #8a7a6f;
+    --fig-mus: #ff6a3a;
+    --fig-musf: #a8441f;
+    --fig-prop: #5c4a3f;
+    --fig-propd: #7d6759;
+    --fig-floor: #2e2018;
+    --fig-floorl: #4d3b30;
+    --fig-eye: #24170f;
+  }
+}
+:root[data-theme='dark'] .figure {
+  --fig-near: #f6ebe3;
+  --fig-body: #d6c7bc;
+  --fig-far: #8a7a6f;
+  --fig-mus: #ff6a3a;
+  --fig-musf: #a8441f;
+  --fig-prop: #5c4a3f;
+  --fig-propd: #7d6759;
+  --fig-floor: #2e2018;
+  --fig-floorl: #4d3b30;
+  --fig-eye: #24170f;
+}
+.figure line {
   stroke-linecap: round;
   fill: none;
 }
-/* opacité sur le groupe entier : pas de points plus foncés aux articulations */
-.figure .far {
-  opacity: 0.42;
+.figure .fnear {
+  stroke: var(--fig-near);
 }
-.figure .head {
-  fill: currentColor;
+.figure .ffar {
+  stroke: var(--fig-far);
 }
-.figure .floor {
-  stroke: currentColor;
-  stroke-width: 2;
-  opacity: 0.3;
+.figure .fmus {
+  stroke: var(--fig-mus);
 }
-.figure .prop {
-  fill: currentColor;
-  opacity: 0.22;
+.figure .fmusf {
+  stroke: var(--fig-musf);
 }
-.figure .propl {
-  stroke: currentColor;
-  stroke-width: 4;
-  stroke-linecap: round;
-  opacity: 0.4;
-  fill: none;
+.figure .fhalo {
+  stroke: var(--fig-halo);
+  fill: var(--fig-halo);
 }
-.figure .bag {
+.figure .fhalofill {
+  fill: var(--fig-halo);
+}
+.figure .fbody,
+.figure .fhead {
+  fill: var(--fig-body);
+}
+.figure .fbodyl {
+  stroke: var(--fig-body);
+}
+.figure .feye {
+  fill: var(--fig-eye);
+}
+.figure .fnearfill {
+  fill: var(--fig-near);
+}
+.figure .ffarfill {
+  fill: var(--fig-far);
+}
+.figure .fmusfill {
+  fill: var(--fig-mus);
+}
+.figure .fmusfillf {
+  fill: var(--fig-musf);
+}
+.figure .fp {
+  fill: var(--fig-prop);
+}
+.figure .fpd {
+  fill: var(--fig-propd);
+}
+.figure .fpl {
+  stroke: var(--fig-propd);
+  stroke-width: 3;
+}
+.figure .fbar {
+  stroke: var(--fig-propd);
+  stroke-width: 3.4;
+}
+.figure .fbag {
   fill: var(--bl);
+}
+.figure .fbagl {
+  stroke: rgba(255, 255, 255, 0.65);
+  stroke-width: 1.4;
+}
+.figure .ffloor {
+  fill: var(--fig-floor);
+}
+.figure .ffloorl {
+  stroke: var(--fig-floorl);
+  stroke-width: 1.2;
+}
+.figure .fcue-line {
+  stroke: var(--bl);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 3;
+}
+.figure .fcue-arrow {
+  stroke: var(--bl);
+  stroke-width: 2.6;
+}
+.figure .fcue-head {
+  fill: var(--bl);
+}
+.figure .fcue-arc {
+  stroke: var(--bl);
+  stroke-width: 2.2;
+  fill: none;
+}
+.figure .fcue-txt {
+  font:
+    700 9px Barlow,
+    sans-serif;
+  fill: var(--bl);
+  paint-order: stroke;
+  stroke: var(--fig-halo);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 .figure .j {
   animation-timing-function: linear;
@@ -1665,4 +1771,403 @@ summary {
 }
 .banner.low {
   bottom: calc(12px + var(--sb));
+}
+
+/* ---------- V2.1 : fonds des dessins (le liseré du personnage prend la couleur du fond) */
+.stage-fig,
+.ov:not(.work):not(.warm) .stage-fig,
+.ov.warm .stage-fig {
+  background: var(--bg);
+  --fig-halo: var(--bg);
+  border-radius: 18px;
+}
+.ov:not(.work):not(.warm) .stage-fig {
+  background: var(--panel);
+  --fig-halo: var(--panel);
+}
+.sheet-fig,
+.nextp .figure,
+.mini-fig {
+  --fig-halo: var(--panel);
+}
+.hot .mini-fig {
+  background: #ffe3d8;
+  --fig-halo: #ffe3d8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .hot .mini-fig {
+    background: var(--bg);
+    --fig-halo: var(--bg);
+  }
+}
+:root[data-theme='dark'] .hot .mini-fig {
+  background: var(--bg);
+  --fig-halo: var(--bg);
+}
+
+/* ---------- écran « Prépare-toi » */
+.ov.prep {
+  background: var(--bg);
+  color: var(--ink);
+}
+.prep-body {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 14px var(--gut) 20px;
+}
+.prep-body .exn {
+  margin: 2px 0 6px;
+}
+.prep-sum {
+  font-weight: 600;
+  color: var(--mut);
+}
+.prep-h {
+  font-size: 24px;
+  margin: 22px 0 8px;
+}
+.prep-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.prep-list li {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 6px 12px 6px 6px;
+}
+.prep-list b {
+  display: block;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.prep-list small {
+  color: var(--mut);
+  font-size: 13px;
+  display: block;
+}
+.prep-list .tg {
+  font-size: 24px;
+}
+.prep-fig {
+  width: 88px;
+  height: 60px;
+  background: var(--bg);
+  border-radius: 10px;
+  --fig-halo: var(--bg);
+}
+.checklist {
+  display: grid;
+  gap: 8px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  font-weight: 600;
+  cursor: pointer;
+}
+.check input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.check .box {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 2px solid var(--mut);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  flex: none;
+}
+.check.on {
+  border-color: var(--ok);
+}
+.check.on .box {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+.check:has(input:focus-visible) {
+  outline: 3px solid var(--bl);
+}
+.prep-set .toggle:last-child {
+  border-bottom: 0;
+}
+.prep-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  padding: 12px var(--gut) calc(12px + var(--sb));
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+  width: 100%;
+  margin: auto auto 0;
+}
+
+/* ---------- gros bouton « Go » */
+.go-btn {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--ink);
+  color: var(--bg);
+  font:
+    800 52px/1 'Barlow Condensed',
+    sans-serif;
+  letter-spacing: 0.02em;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.18);
+  margin: 6px 0;
+  transition: transform 0.08s;
+}
+.ov.work .go-btn {
+  background: var(--oi);
+  color: #fff;
+}
+.go-btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
+}
+.sticky-go {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 4px;
+  background: var(--bg);
+  width: 100%;
+}
+.discover {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+}
+.discover .lab,
+.discover .exn {
+  text-align: center;
+}
+.set-guide {
+  width: 100%;
+  max-width: 520px;
+  text-align: left;
+}
+.ov.work .set-guide .bullets li {
+  background: rgba(255, 255, 255, 0.4);
+}
+.ov.work .set-guide .muscles {
+  color: var(--oi);
+}
+.ov .nextp {
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ---------- démo en 3 temps */
+.mdemo {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.mdemo-main {
+  position: relative;
+  background: var(--panel);
+  border-radius: 18px;
+}
+.mdemo-fig {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 160 / 110;
+  --fig-halo: var(--panel);
+}
+.mdemo-tag {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--bl);
+  color: #fff;
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.mdemo-ctrl {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.mdemo-ctrl .btn[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.mdemo-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.mdemo-step {
+  border: 2px solid transparent;
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 4px 4px 6px;
+  font-weight: 700;
+  font-size: 13px;
+  display: grid;
+  gap: 2px;
+  color: var(--ink);
+}
+.mdemo-step .figure {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 160 / 110;
+  --fig-halo: var(--panel);
+}
+.mdemo-step[aria-pressed='true'] {
+  border-color: var(--bl);
+}
+.mdemo.compact .mdemo-main {
+  max-width: 420px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* ---------- puces, muscles, erreurs */
+.bullets {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+  display: grid;
+  gap: 6px;
+}
+.bullets li {
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.bullets b {
+  display: block;
+  font:
+    800 13px/1.2 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--or);
+}
+.ov.work .bullets b {
+  color: var(--oi);
+}
+.muscles {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mut);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.muscles i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--or);
+  flex: none;
+}
+.sub {
+  font-size: 22px;
+  margin: 18px 0 8px;
+}
+.errors {
+  display: grid;
+  gap: 10px;
+}
+.err-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.err-pair figure {
+  margin: 0;
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 4px 6px 8px;
+  border: 2px solid transparent;
+}
+.err-pair .figure {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 160 / 110;
+  --fig-halo: var(--panel);
+}
+.err-pair figcaption {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.err-pair .mark {
+  font-weight: 800;
+}
+.err-pair .bad {
+  border-color: var(--err);
+}
+.err-pair .bad .mark {
+  color: var(--err);
+}
+.err-pair .good {
+  border-color: var(--ok);
+}
+.err-pair .good .mark {
+  color: var(--ok);
+}
+.btn.video {
+  text-decoration: none;
+}
+
+/* ---------- galerie de contrôle des animations (dev) */
+.gallery .gal-card {
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 10px;
+  margin: 12px 0;
+}
+.gallery .gal-card h2 {
+  font-size: 22px;
+}
+.gallery .gal-card .mut {
+  font-size: 12px;
+  margin-top: 6px;
+}
+.gallery .gal-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.gallery .gal-row.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.gallery .gal-row .figure {
+  background: var(--bg);
+  border-radius: 8px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 160 / 110;
+  --fig-halo: var(--bg);
 }

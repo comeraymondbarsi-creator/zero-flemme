@@ -21,7 +21,7 @@ import { say, voiceSupported } from '../services/voice'
 import { useStore } from '../store/store'
 import { EquipPicker, GoalPicker, RhythmFields } from './Onboarding'
 
-export const APP_VERSION = '2.0.0'
+export const APP_VERSION = '2.1.0'
 
 const appUrl = () => `${location.origin}${import.meta.env.BASE_URL}`
 
@@ -68,8 +68,9 @@ export function Profile() {
     setMsg('Enregistré.')
   }
 
-  const setFlag = (p: Partial<Pick<State, 'voice' | 'metro' | 'sound' | 'theme' | 'notif'>>) =>
-    update((st) => ({ ...st, ...p }))
+  const setFlag = (
+    p: Partial<Pick<State, 'voice' | 'metro' | 'sound' | 'theme' | 'notif' | 'autoChain'>>,
+  ) => update((st) => ({ ...st, ...p }))
 
   const toggleNotif = async (on: boolean) => {
     setNotifMsg('')
@@ -165,6 +166,12 @@ export function Profile() {
           help="Un bip grave pour descendre (2 s), un bip aigu pour remonter (1 s)."
           checked={s.metro}
           onChange={(v) => setFlag({ metro: v })}
+        />
+        <Toggle
+          label="Enchaînement automatique"
+          help="Désactivé : chaque exo chronométré attend que tu touches « Go ». Activé : tout s’enchaîne tout seul."
+          checked={s.autoChain}
+          onChange={(v) => setFlag({ autoChain: v })}
         />
         <div className="fld">
           <span className="lbl">Thème</span>

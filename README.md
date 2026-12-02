@@ -63,11 +63,20 @@ téléphone, elles partent avec. De temps en temps : **Profil → Exporter (fich
 
 - **Profil et test de départ** : matériel, jours, durée, heure, objectif, puis un test de 5 minutes
   pour te placer au bon niveau dans chaque catégorie (Pousser, Tirer, Jambes, Gainage).
-- **Séance 100 % guidée** : échauffement chronométré, compteur de répétitions, chrono de gainage
-  (5 s pour se mettre en place, changement de côté), repos qui s'enchaînent tout seuls avec l'exo
-  suivant, +15 s / passer / pause, bips 3-2-1, vibrations, écran qui reste allumé, coach vocal
-  (activable), défi cardio final, et un bouton **« Douleur ? »**.
-- **Un petit personnage animé** montre chaque mouvement (pendant la série et dans la fiche de l'exo).
+- **Écran « Prépare-toi »** avant chaque séance : rien ne tourne. Tu vois la durée, les tours, les
+  exos (avec leur animation), le matériel à préparer (à cocher), et tu règles la voix, le métronome
+  et l'enchaînement automatique. **« Je suis prêt »** lance un décompte 5-4-3-2-1, **« Pas
+  maintenant »** revient à l'accueil sans rien compter.
+- **Séance 100 % guidée** : c'est toi qui décides quand ça commence. Chaque mouvement chronométré
+  (échauffement, gainage, défi cardio) attend que tu touches **« Go »**, puis 3-2-1. Les repos
+  restent chronométrés. Compteur de répétitions, +15 s / passer, **pause disponible partout**, bips,
+  vibrations, écran qui reste allumé, coach vocal (activable), et un bouton **« Douleur ? »**.
+- **Des mouvements clairs** : un personnage avec un vrai corps (les muscles qui travaillent sont en
+  orange), une démo en 3 temps (Départ, Milieu, Retour) au ralenti puis à vitesse normale, des
+  repères dessinés (flèches, « corps droit », « coudes à 45° »), 3 consignes courtes (Place-toi / Fais
+  / Attention), les **erreurs fréquentes** (image ✗ à côté de l'image ✓) et un lien « Voir une vidéo ».
+- **Écran « Découverte »** la première fois que tu fais un exo (ou quand tu viens de le débloquer), et
+  un bouton **« Revoir le mouvement »** pendant chaque série (la séance se met en pause).
 - **Métronome de tempo** (optionnel) : bip grave pour descendre, bip aigu pour remonter.
 - **Progression automatique** : l'objectif monte quand tu réussis toutes tes séries, l'exo suivant se
   débloque au bout de la fourchette, ça redescend si c'est trop dur. Ta réponse « trop facile /
@@ -93,7 +102,15 @@ une articulation = on arrête l'exo. Bien dormir et manger à ta faim : c'est l�
   possible (appli ouverte ou en arrière-plan, et sur Android installé avec la « synchro périodique »).
   Sur iPhone, il faut installer l'appli sur l'écran d'accueil pour avoir le droit aux notifications.
 - **Les animations** respectent le réglage « Réduire les animations » du téléphone : dans ce cas le
-  personnage reste immobile, avec un bouton « Voir le mouvement » dans la fiche.
+  personnage reste immobile, avec un bouton « Lecture » dans la démo.
+- **Enchaînement automatique** (Profil, ou sur l'écran « Prépare-toi ») : désactivé par défaut,
+  pour que tu aies toujours le temps de te mettre en place. Active-le si tu veux que tout s'enchaîne
+  tout seul, comme avant.
+- **Vidéos** : le lien « Voir une vidéo » ouvre une recherche YouTube sur le nom de l'exo (il faut
+  internet). Tout le reste marche hors ligne.
+- **Y-T-W au sol** est dessiné vu de dessus (de côté, on ne voyait pas les lettres Y, T et W).
+- **Tes données V2** passent en V2.1 toutes seules : rien n'est perdu, et les exos que tu as déjà faits
+  ne te remontrent pas l'écran « Découverte ».
 - **Nouveautés par rapport à la V1** : records perso, quête du jour, défi de la semaine, bouton
   « Douleur », métronome, 3 nouveaux badges (Record perso, Quêteur, Défi relevé), thème clair/sombre
   au choix, copie de secours avant import.
@@ -119,6 +136,7 @@ npm run format     # Prettier
 npm run build      # version finale dans dist/
 npm run preview    # tester la version finale : http://localhost:4173
 npm run icons      # régénérer les icônes
+npm run capture    # (avec npm run dev lancé) captures Playwright de chaque animation, en 390 × 844
 ```
 
 Publier une nouvelle version (le site se met à jour tout seul en 1 à 2 minutes) :

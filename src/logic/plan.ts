@@ -1,4 +1,4 @@
-import { FIN, GOALS, ORDER, WU, X, type Cat } from '../data/exercises'
+import { FIN, GOALS, ORDER, WU, X, type Cat, type Equip } from '../data/exercises'
 import { prevR, range } from './exercise'
 import type { State } from './state'
 
@@ -121,4 +121,11 @@ export function buildSteps(
   const p = plan(s, kind === 'just2' ? 'full' : kind)
   if (kind === 'just2') return { plan: p, steps: [...warmSteps(s.hist.length), { k: 'choice' }] }
   return { plan: p, steps: [...(p.warm ? warmSteps(s.hist.length) : []), ...mainSteps(p, s)] }
+}
+
+/** Matériel nécessaire pour une liste d'exercices (pour l'écran « Prépare-toi »). */
+export function equipFor(ids: string[]): Equip[] {
+  const out = new Set<Equip>()
+  for (const id of ids) for (const e of X[id]?.eq.split(',') ?? []) if (e) out.add(e as Equip)
+  return [...out]
 }

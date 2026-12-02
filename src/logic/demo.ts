@@ -80,6 +80,8 @@ export function makeDemo(now = new Date()): State {
     }
   }
   st.best = updBest(st)
+  // les exos déjà faits sont connus (pas d’écran « Découverte »)
+  for (const h of st.hist) for (const e of h.ex) st.seen[e.id] ??= h.d
   st.badges = checkBadges(st, now).badges
   return ensureDaily(st, now)
 }
