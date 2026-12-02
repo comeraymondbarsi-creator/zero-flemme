@@ -1,7 +1,7 @@
 import { useRegisterSW } from 'virtual:pwa-register/react'
 
 /** Bandeau « nouvelle version » : la mise à jour ne s'installe que quand on le décide (jamais en pleine séance). */
-export function UpdateBanner({ hidden }: { hidden: boolean }) {
+export function UpdateBanner({ hidden, noTabs }: { hidden: boolean; noTabs?: boolean }) {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     offlineReady: [offlineReady, setOfflineReady],
@@ -14,7 +14,7 @@ export function UpdateBanner({ hidden }: { hidden: boolean }) {
   })
   if (hidden || (!needRefresh && !offlineReady)) return null
   return (
-    <div className="banner" role="status">
+    <div className={`banner${noTabs ? ' low' : ''}`} role="status">
       {needRefresh ? (
         <>
           <span>Nouvelle version de Zéro Flemme prête.</span>

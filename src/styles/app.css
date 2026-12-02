@@ -1663,3 +1663,6 @@ summary {
     transition: none;
   }
 }
+.banner.low {
+  bottom: calc(12px + var(--sb));
+}

@@ -26,11 +26,12 @@ Après chaque étape : `npm test` + `npm run build`, puis on coche.
 - [x] 10. Récompenses animées (niveau, badge) avec `prefers-reduced-motion`
 - [x] 11. PWA : manifest, icônes (192, 512, maskable, apple-touch), service worker, 100 % hors ligne
 - [x] 12. Test dans le navigateur en taille téléphone + corrections
-- [ ] 13. Déploiement gratuit (GitHub Pages) + README en français simple
+- [x] 13. Déploiement gratuit (GitHub Pages) + README en français simple
 
 ## Notes de reprise
+
 - Tests : `npm test` (158 tests), `npm run lint`, `npm run build` : tout passe.
 - Testé dans le navigateur en 375 × 812 (clair et sombre) : onboarding, accueil, séance complète
   (échauffement, séries, repos, gainage, douleur, défi cardio, ressenti, résultat, récompenses),
   arbre, progrès, profil, import V1, bouton retour, mode hors ligne (service worker).
-- Reste : étape 13 (créer le dépôt GitHub, pousser, activer Pages, mettre l'adresse dans le README).
+- En ligne : https://comeraymondbarsi-creator.github.io/zero-flemme/ (déployé par GitHub Actions à chaque `git push`).

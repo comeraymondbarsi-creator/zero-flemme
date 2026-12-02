@@ -119,7 +119,7 @@ export default function App() {
         <main>
           <Onboarding onDone={() => setFresh(true)} />
         </main>
-        <UpdateBanner hidden={false} />
+        <UpdateBanner hidden={false} noTabs />
       </>
     )
 

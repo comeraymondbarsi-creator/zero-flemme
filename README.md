@@ -3,7 +3,7 @@
 Ton coach muscu à la maison, au poids du corps. Une vraie appli à installer sur ton téléphone,
 qui marche **sans internet**, et qui garde tes données **sur ton téléphone** (rien n'est envoyé).
 
-**Adresse de l'appli :** _(ajoutée ici après le déploiement)_
+**Adresse de l'appli : https://comeraymondbarsi-creator.github.io/zero-flemme/**
 
 ---
 
@@ -97,8 +97,12 @@ une articulation = on arrête l'exo. Bien dormir et manger à ta faim : c'est l�
 - **Nouveautés par rapport à la V1** : records perso, quête du jour, défi de la semaine, bouton
   « Douleur », métronome, 3 nouveaux badges (Record perso, Quêteur, Défi relevé), thème clair/sombre
   au choix, copie de secours avant import.
-- **Hébergement** : GitHub Pages (gratuit). Chaque envoi sur la branche `main` redéploie l'appli
-  automatiquement (fichier `.github/workflows/deploy.yml`).
+- **Hébergement** : GitHub Pages (gratuit), dépôt
+  https://github.com/comeraymondbarsi-creator/zero-flemme. Chaque envoi sur la branche `main`
+  redéploie l'appli automatiquement (fichier `.github/workflows/deploy.yml`), et les téléphones
+  reçoivent la mise à jour (bandeau « Nouvelle version prête »).
+- **Fichiers gardés sur le PC seulement** : `CLAUDE.md` et « A LIRE EN PREMIER.txt » contiennent des
+  infos personnelles (ton âge) : ils ne sont pas envoyés sur GitHub (voir `.gitignore`).
 
 ---
 
@@ -115,6 +119,14 @@ npm run format     # Prettier
 npm run build      # version finale dans dist/
 npm run preview    # tester la version finale : http://localhost:4173
 npm run icons      # régénérer les icônes
+```
+
+Publier une nouvelle version (le site se met à jour tout seul en 1 à 2 minutes) :
+
+```powershell
+git add -A
+git commit -m "ce que j'ai changé"
+git push
 ```
 
 Organisation :
