@@ -48,7 +48,7 @@ Choix : l'état passe en version 3 avec migration douce (`autoChain` désactivé
 - [x] Erreurs fréquentes (image ✗ à côté de l'image ✓) + lien « Voir une vidéo »
 - [x] Écran « Découverte » au premier passage d'un exo (ou juste débloqué)
 - [x] Captures Playwright de chaque animation (390 × 844), correction de celles qui ne ressemblent pas au vrai mouvement
-- [ ] Test en 390 × 844, puis redéploiement
+- [x] Test en 390 × 844, puis redéploiement (en ligne et vérifié le 2 décembre 2026)
 
 ### Animations vérifiées une par une (captures Playwright : `npm run capture`)
 
